@@ -65,6 +65,35 @@ class S {
   String get sourceOverwriteBlocked =>
       _ko ? '원본과 다른 이름으로 저장하세요.' : 'Choose a different name from the original.';
   String get working => _ko ? '처리 중…' : 'Processing…';
+  String get compression => _ko ? '압축' : 'Compress';
+  String get compressPdf => _ko ? 'PDF 압축' : 'Compress PDF';
+  String get lossless => _ko ? '화질 유지' : 'Keep quality';
+  String get imageQuality => _ko ? '이미지 품질 조절' : 'Adjust image quality';
+  String get losslessDescription => _ko
+      ? '이미지 화질을 그대로 유지합니다. 파일에 따라 줄어드는 용량이 다릅니다.'
+      : 'Keeps image quality unchanged. Size reduction depends on the file.';
+  String get qualityDescription => _ko
+      ? '낮은 값일수록 이미지 화질이 낮아집니다. 이미지가 없는 PDF에는 효과가 없을 수 있습니다.'
+      : 'Lower values reduce image quality. PDFs without images may not shrink.';
+  String get compressAction => _ko ? '압축하기' : 'Compress';
+  String get compressionRunning => _ko ? '압축 중…' : 'Compressing…';
+  String get compressionFailed => _ko
+      ? '압축하지 못했습니다. 파일과 qpdf 설치 상태를 확인하세요.'
+      : 'Compression failed. Check the PDF and qpdf installation.';
+  String get qualityUnsupported => _ko
+      ? '이미지 품질 조절에는 qpdf 12.1 이상이 필요합니다.'
+      : 'Image quality adjustment requires qpdf 12.1 or later.';
+  String get original => _ko ? '원본' : 'Original';
+  String get compressedResult => _ko ? '압축 결과' : 'Compressed';
+  String get changeSettings => _ko ? '설정 변경' : 'Change settings';
+  String get noReduction =>
+      _ko ? '용량이 줄어들지 않았습니다.' : 'The file did not get smaller.';
+  String reduction(String percent) =>
+      _ko ? '$percent% 감소' : '$percent% smaller';
+  String get previewUnavailable =>
+      _ko ? '미리보기를 표시할 수 없습니다.' : 'Preview unavailable.';
+  String get previousPage => _ko ? '이전 페이지' : 'Previous page';
+
   // ── File operations ─────────────────────────────────────────
 
   String get pickPdfFile => _ko ? 'PDF 파일 선택' : 'Select PDF file';

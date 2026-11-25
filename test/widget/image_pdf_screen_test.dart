@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdflibre/screens/empty_state_screen.dart';
 import 'package:pdflibre/screens/image_pdf_screen.dart';
+import 'package:pdflibre/widgets/toolbar/top_toolbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_harness.dart';
@@ -105,6 +106,16 @@ void main() {
     },
   );
 
+  testWidgets('Toolbar with compression fits the minimum desktop width', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 578));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(wrapWithApp(const Scaffold(body: TopToolbar())));
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Compress PDF'), findsOneWidget);
+  });
+
   testWidgets('Home exposes image PDF before choosing any files', (
     tester,
   ) async {
@@ -113,6 +124,7 @@ void main() {
     await tester.pumpWidget(wrapWithApp(const EmptyStateScreen()));
     await tester.pumpAndSettle();
     expect(find.text('Images → PDF'), findsOneWidget);
+    expect(find.text('Compress'), findsOneWidget);
     await tester.tap(find.text('Images → PDF'));
     await tester.pumpAndSettle();
     expect(find.byType(ImagePdfScreen), findsOneWidget);

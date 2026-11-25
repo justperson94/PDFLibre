@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../dialogs/convert_dialog.dart';
+import '../dialogs/compression_dialog.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/password_manage_dialog.dart';
 import '../dialogs/progress_dialog.dart';
@@ -573,6 +574,7 @@ class _MainScreenState extends State<MainScreen> {
                         );
                       },
                       onConvert: _onConvert,
+                      onCompress: () => openCompression(context),
                       onPassword: _onPassword,
                       isEncrypted: pdf.isEncrypted,
                       onSettings: _openSettings,
