@@ -8,6 +8,25 @@ import 'package:path/path.dart' as p;
 class FileService {
   static String? _lastDirectory;
 
+  /// Select supported images for a new PDF.
+  static Future<List<String>> pickImages({required String dialogTitle}) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['jpg', 'jpeg', 'png'],
+      allowMultiple: true,
+      dialogTitle: dialogTitle,
+      initialDirectory: _lastDirectory,
+    );
+    final paths =
+        result?.files
+            .where((f) => f.path != null)
+            .map((f) => f.path!)
+            .toList() ??
+        <String>[];
+    if (paths.isNotEmpty) _updateLastDirectory(paths.first);
+    return paths;
+  }
+
   /// Extract directory from file path and update last used directory.
   /// p.dirname을 써야 Windows의 `\` 경로에서도 동작한다 (`/` split은
   /// Windows에서 항상 실패해 "마지막 폴더 기억"이 무력화됐다).

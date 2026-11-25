@@ -3,6 +3,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../dialogs/error_dialog.dart';
+import 'image_pdf_screen.dart';
 import '../dialogs/settings_dialog.dart';
 import '../l10n/strings.dart';
 import '../providers/pdf_provider.dart';
@@ -118,7 +119,6 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
               color: colors.surfaceSecondary,
               child: Center(
                 child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Column(
@@ -129,9 +129,9 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
                           curve: Curves.easeOut,
-                          width: 440,
+                          width: 480,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 48,
+                            horizontal: 24,
                             vertical: 40,
                           ),
                           decoration: BoxDecoration(
@@ -172,30 +172,60 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
                                 ),
                               ),
                               const SizedBox(height: AppTheme.spacingXl),
-                              FilledButton.icon(
-                                onPressed: _openFile,
-                                icon: const Icon(
-                                  LucideIcons.folderOpen,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  s.openPdfButton,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: context.colors.accentPrimary,
-                                  foregroundColor:
-                                      context.colors.surfacePrimary,
-                                  minimumSize: const Size(180, 44),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.roundedMd,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: _openFile,
+                                    icon: const Icon(
+                                      LucideIcons.folderOpen,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      s.openPdfButton,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor:
+                                          context.colors.accentPrimary,
+                                      foregroundColor:
+                                          context.colors.surfacePrimary,
+                                      minimumSize: const Size(160, 44),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          AppTheme.roundedMd,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => const ImagePdfScreen(),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      LucideIcons.imagePlus,
+                                      size: 16,
+                                    ),
+                                    label: Text(s.imageToPdf),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(160, 44),
+                                      foregroundColor: colors.foregroundPrimary,
+                                      side: BorderSide(
+                                        color: colors.borderSubtle,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: AppTheme.spacingLg),
                               Wrap(
@@ -217,7 +247,7 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
                                   ),
                                   _FeatureChip(
                                     icon: LucideIcons.image,
-                                    label: s.convert,
+                                    label: s.pdfToImagesLabel,
                                   ),
                                 ],
                               ),

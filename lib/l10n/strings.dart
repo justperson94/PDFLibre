@@ -34,6 +34,37 @@ class S {
   String get save => _ko ? '저장' : 'Save';
   String get delete => _ko ? '삭제' : 'Delete';
 
+  String get pdfToImagesLabel => _ko ? 'PDF → 이미지' : 'PDF → Images';
+  String get imageToPdf => _ko ? '이미지 → PDF' : 'Images → PDF';
+  String get addImages => _ko ? '이미지 추가' : 'Add images';
+  String get images => _ko ? '이미지' : 'Images';
+  String get imageListEmpty =>
+      _ko ? '추가한 이미지가 여기에 표시됩니다.' : 'Added images appear here.';
+  String get dropImages => _ko ? '이미지를 여기에 놓으세요' : 'Drop images here';
+  String get pageSetup => _ko ? '페이지 설정' : 'Page setup';
+  String get paper => _ko ? '용지' : 'Paper';
+  String get orientation => _ko ? '방향' : 'Orientation';
+  String get automatic => _ko ? '자동' : 'Auto';
+  String get portrait => _ko ? '세로' : 'Portrait';
+  String get landscape => _ko ? '가로' : 'Landscape';
+  String get marginMm => _ko ? '여백 (mm)' : 'Margin (mm)';
+  String marginError(int max) =>
+      _ko ? '0 이상 $max 미만으로 입력하세요.' : 'Enter a value from 0 to less than $max.';
+  String get fitWithoutCropping => _ko ? '잘림 없이 맞춤' : 'Fit without cropping';
+  String get fitExplanation => _ko
+      ? '이미지 비율을 유지해 여백 안에 맞춥니다.'
+      : 'Keeps the image proportions within the margins.';
+  String get saveAsPdf => _ko ? 'PDF로 저장' : 'Save as PDF';
+  String get imageLoadFailed => _ko
+      ? '이미지를 열 수 없습니다. JPG·PNG 파일을 확인하세요.'
+      : 'Cannot open images. Check the JPG or PNG files.';
+  String get supportedFiles =>
+      _ko ? 'PDF 또는 JPG·PNG 이미지를 놓으세요.' : 'Drop PDF or JPG/PNG images.';
+  String get mixedFiles =>
+      _ko ? 'PDF와 이미지는 각각 따로 놓으세요.' : 'Drop PDFs and images separately.';
+  String get sourceOverwriteBlocked =>
+      _ko ? '원본과 다른 이름으로 저장하세요.' : 'Choose a different name from the original.';
+  String get working => _ko ? '처리 중…' : 'Processing…';
   // ── File operations ─────────────────────────────────────────
 
   String get pickPdfFile => _ko ? 'PDF 파일 선택' : 'Select PDF file';
@@ -60,9 +91,8 @@ class S {
   // ── Empty state ─────────────────────────────────────────────
 
   String get openPdfButton => _ko ? 'PDF 파일 열기' : 'Open PDF file';
-  String get multiFileMergeHint => _ko
-      ? '여러 파일을 드래그하면 병합 화면으로 이동합니다'
-      : 'Drop multiple files to open the merge screen';
+  String get multiFileMergeHint =>
+      _ko ? 'PDF 여러 개를 놓으면 병합합니다.' : 'Drop multiple PDFs to merge.';
   String get selectFilePrompt => _ko ? '파일을 선택해주세요' : 'Please select a file';
   String get recentFiles => _ko ? '최근 파일' : 'Recent files';
 
@@ -75,9 +105,8 @@ class S {
 
   // ── Empty state drop zone (drag feedback) ───────────────────
 
-  String get dropHere => _ko ? 'PDF 파일을 여기에 놓으세요' : 'Drop PDF files here';
-  String get dropDescription =>
-      _ko ? 'PDF 파일을 드래그하여 열거나 병합할 수 있습니다' : 'Drag PDF files to open or merge';
+  String get dropHere => _ko ? 'PDF·이미지를 여기에 놓으세요' : 'Drop PDFs or images here';
+  String get dropDescription => 'PDF · JPG · PNG';
   String get supportedFormat => _ko ? '지원 형식: .pdf' : 'Supported format: .pdf';
 
   // ── Toolbar ─────────────────────────────────────────────────
@@ -259,7 +288,8 @@ class S {
       _ko ? '$count개 페이지를 병합했습니다' : 'Merged $count pages';
   String get mergeError =>
       _ko ? '병합 중 오류가 발생했습니다' : 'An error occurred during merge';
-  String get dropFilesHere => _ko ? 'PDF 파일을 여기에 놓으세요' : 'Drop PDF files here';
+  String get dropFilesHere =>
+      _ko ? 'PDF·이미지를 여기에 놓으세요' : 'Drop PDFs or images here';
   String get addFilesPrompt =>
       _ko ? '병합할 PDF 파일을 추가해주세요' : 'Add PDF files to merge';
   String get addFilesHint => _ko
