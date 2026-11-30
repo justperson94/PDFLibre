@@ -5,11 +5,13 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:provider/provider.dart';
 
 import '../dialogs/progress_dialog.dart';
 import '../l10n/strings.dart';
 import '../providers/page_mix_history_provider.dart';
 import '../providers/page_mix_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
 import '../theme/app_theme.dart';
@@ -140,11 +142,16 @@ class _MergeScreenState extends State<MergeScreen> {
 
   Future<void> _addFiles() async {
     final s = S.of(context);
+    final mode = _mode;
     final paths = await FileService.pickMultiplePdfFiles(
       dialogTitle: s.addFiles,
     );
     if (paths.isEmpty || !mounted) return;
-    await _loadPaths(paths);
+    if (mode == _MergeMode.pageMix) {
+      await _addPathsToPageMix(paths);
+    } else {
+      await _loadPaths(paths);
+    }
   }
 
   void _removeFile(int index) {
@@ -182,9 +189,14 @@ class _MergeScreenState extends State<MergeScreen> {
       return;
     }
 
+    final settings = context.read<SettingsProvider>();
     final path = await FileService.pickSaveFile(
       defaultName: '${s.merge}.pdf',
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.saveDialogTitle,
     );
     if (path == null || !mounted) return;
@@ -523,7 +535,8 @@ class _MergeScreenState extends State<MergeScreen> {
                 final file = _files[i];
                 final active = i == _activeFileIndex;
                 return ReorderableDragStartListener(
-                  key: ValueKey(file.path),
+                  // Repeating a PDF is valid; each row needs its own identity.
+                  key: ObjectKey(file),
                   index: i,
                   child: InkWell(
                     onTap: () => setState(() => _activeFileIndex = i),

@@ -231,9 +231,14 @@ class _MainScreenState extends State<MainScreen> {
   ) async {
     final s = S.of(context);
     final defaultName = '${_stripPdfExt(p.basename(inputPath))}-protected.pdf';
+    final settings = context.read<SettingsProvider>();
     final outputPath = await FileService.pickSaveFile(
       defaultName: defaultName,
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.passwordSaveAs,
     );
     if (outputPath == null || !mounted) return;
@@ -263,9 +268,14 @@ class _MainScreenState extends State<MainScreen> {
     final s = S.of(context);
     final defaultName =
         '${_stripPdfExt(p.basename(inputPath))}-unprotected.pdf';
+    final settings = context.read<SettingsProvider>();
     final outputPath = await FileService.pickSaveFile(
       defaultName: defaultName,
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.passwordSaveAsRemoved,
     );
     if (outputPath == null || !mounted) return;
@@ -348,7 +358,9 @@ class _MainScreenState extends State<MainScreen> {
         : null;
 
     if (result.splitIndividual) {
-      final dir = await FileService.pickSaveDirectory();
+      final dir = await FileService.pickSaveDirectory(
+        initialDirectoryOverride: fixedDir,
+      );
       if (dir == null || !mounted) return;
 
       final success = await runWithProgressDialog(

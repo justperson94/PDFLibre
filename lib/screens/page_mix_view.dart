@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import '../models/page_mix_command.dart';
 import '../providers/page_mix_history_provider.dart';
 import '../providers/page_mix_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
 import '../theme/app_theme.dart';
@@ -117,9 +118,14 @@ class _PageMixBodyState extends State<_PageMixBody> {
       return;
     }
 
+    final settings = context.read<SettingsProvider>();
     final path = await FileService.pickSaveFile(
       defaultName: '${s.merge}.pdf',
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.saveDialogTitle,
     );
     if (path == null || !mounted) return;
