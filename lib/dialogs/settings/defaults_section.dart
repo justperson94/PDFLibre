@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/file_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common/choice_control.dart';
 
 /// 파일 기본값 section — save location mode + 3 filename rules (저장/분할/변환).
 class DefaultsSection extends StatefulWidget {
@@ -201,7 +202,8 @@ class _SaveModeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return ChoiceControl(
+      selected: selected,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppTheme.roundedMd),
       child: Container(

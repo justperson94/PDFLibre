@@ -73,12 +73,21 @@ class Sidebar extends StatelessWidget {
     );
   }
 
+  void _move(BuildContext context, int from, int to) {
+    context.read<HistoryProvider>().execute(
+      ReorderPageCommand(oldIndex: from, newIndex: to),
+      context.read<PdfProvider>(),
+    );
+  }
+
   Widget _buildPageList(
     BuildContext context,
     PdfDocument document,
     PdfProvider pdf,
   ) {
     return ReorderableListView.builder(
+      // Fixed-height rows let a jump skip unseen pages without rendering them.
+      itemExtent: 80,
       buildDefaultDragHandles: false,
       itemCount: pageCount,
       onReorder: (oldIndex, newIndex) {
@@ -108,6 +117,12 @@ class Sidebar extends StatelessWidget {
           onTap: () => onPageSelected(displayPage),
           rotation: pdf.getPageRotation(index),
           dragIndex: index,
+          onMoveEarlier: index > 0
+              ? () => _move(context, index, index - 1)
+              : null,
+          onMoveLater: index < pageCount - 1
+              ? () => _move(context, index, index + 1)
+              : null,
         );
       },
     );

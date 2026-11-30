@@ -348,7 +348,10 @@ class _PageMixBodyState extends State<_PageMixBody> {
                 onPressed: history.canUndo
                     ? () => history.undo(provider)
                     : null,
-                icon: const Icon(LucideIcons.undo),
+                icon: Icon(
+                  LucideIcons.undo,
+                  semanticLabel: s.undoTooltip(_shortcutPrefix()),
+                ),
               ),
               IconButton(
                 tooltip: s.redoTooltip(_shortcutPrefix()),
@@ -357,7 +360,10 @@ class _PageMixBodyState extends State<_PageMixBody> {
                 onPressed: history.canRedo
                     ? () => history.redo(provider)
                     : null,
-                icon: const Icon(LucideIcons.redo),
+                icon: Icon(
+                  LucideIcons.redo,
+                  semanticLabel: s.redoTooltip(_shortcutPrefix()),
+                ),
               ),
               const Spacer(),
               FilledButton.icon(

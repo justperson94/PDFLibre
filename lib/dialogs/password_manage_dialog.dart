@@ -383,7 +383,11 @@ class _PasswordField extends StatelessWidget {
         ),
         suffixIcon: IconButton(
           tooltip: obscure ? showHint : hideHint,
-          icon: Icon(obscure ? LucideIcons.eye : LucideIcons.eyeOff, size: 18),
+          icon: Icon(
+            obscure ? LucideIcons.eye : LucideIcons.eyeOff,
+            size: 18,
+            semanticLabel: obscure ? showHint : hideHint,
+          ),
           onPressed: onToggleObscure,
         ),
       ),

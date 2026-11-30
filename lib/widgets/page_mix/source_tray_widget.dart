@@ -234,6 +234,7 @@ class _SourceTrayWidgetState extends State<SourceTrayWidget> {
                       _expanded
                           ? LucideIcons.chevronUp
                           : LucideIcons.chevronDown,
+                      semanticLabel: _expanded ? s.collapseTray : s.expandTray,
                     ),
                   ),
                   IconButton(
@@ -242,7 +243,7 @@ class _SourceTrayWidgetState extends State<SourceTrayWidget> {
                     visualDensity: VisualDensity.compact,
                     color: colors.foregroundMuted,
                     onPressed: widget.onRemove,
-                    icon: const Icon(LucideIcons.x),
+                    icon: Icon(LucideIcons.x, semanticLabel: s.removeSource),
                   ),
                 ],
               ),
@@ -368,30 +369,34 @@ class _TrayActionButton extends StatelessWidget {
     final fg = disabled
         ? colors.foregroundMuted
         : (filled ? colors.surfacePrimary : colors.foregroundSecondary);
-    return Opacity(
-      opacity: disabled ? 0.55 : 1.0,
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-        child: InkWell(
-          onTap: onTap,
+    return Semantics(
+      button: true,
+      enabled: !disabled,
+      child: Opacity(
+        opacity: disabled ? 0.55 : 1.0,
+        child: Material(
+          color: bg,
           borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 12, color: fg),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: fg,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 12, color: fg),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: fg,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -430,29 +435,34 @@ class _ThumbnailStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 116,
-      child: ListView.separated(
+      child: ListView.builder(
         scrollDirection: Axis.horizontal,
+        itemExtent: 84 + AppTheme.spacingSm,
         // 트레이를 좌우로 훑을 때 근처 썸네일을 미리 렌더해 스크롤 끊김을
         // 줄인다 (타일 84px 기준 약 7장 분량).
         cacheExtent: 600,
         itemCount: source.info.pageCount,
-        separatorBuilder: (_, __) => const SizedBox(width: AppTheme.spacingSm),
         itemBuilder: (_, i) {
           final tile = PageThumbnailTile(
             page: document.pages[i],
+            semanticLabel:
+                '${source.info.fileName}, ${context.s.pageLabel(i + 1)}',
             selected: selection.contains(i),
             sourceColor: source.colorTag,
             outputCount: outputCountFor(i),
             onTap: () => onTogglePage(i),
           );
-          return Draggable<TrayDragData>(
-            data: _dragDataFor(i),
-            feedback: _DragFeedback(
-              color: source.colorTag,
-              count: _dragDataFor(i).pageIndices.length,
+          return Padding(
+            padding: const EdgeInsets.only(right: AppTheme.spacingSm),
+            child: Draggable<TrayDragData>(
+              data: _dragDataFor(i),
+              feedback: _DragFeedback(
+                color: source.colorTag,
+                count: _dragDataFor(i).pageIndices.length,
+              ),
+              childWhenDragging: Opacity(opacity: 0.4, child: tile),
+              child: tile,
             ),
-            childWhenDragging: Opacity(opacity: 0.4, child: tile),
-            child: tile,
           );
         },
       ),
@@ -488,10 +498,10 @@ class _DragFeedback extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(
           '$count',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
+            color: AppColors.onColor(color),
           ),
         ),
       ),

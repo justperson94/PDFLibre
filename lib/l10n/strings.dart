@@ -33,6 +33,11 @@ class S {
   String get confirm => _ko ? '확인' : 'OK';
   String get save => _ko ? '저장' : 'Save';
   String get delete => _ko ? '삭제' : 'Delete';
+  String get reorder => _ko ? '순서 변경' : 'Change order';
+  String get moveEarlier => _ko ? '앞으로 이동' : 'Move earlier';
+  String get moveLater => _ko ? '뒤로 이동' : 'Move later';
+  String pageInOutput(int count) =>
+      _ko ? '출력에 $count개 포함' : '$count copies in output';
 
   String get pdfToImagesLabel => _ko ? 'PDF → 이미지' : 'PDF → Images';
   String get imageToPdf => _ko ? '이미지 → PDF' : 'Images → PDF';

@@ -10,6 +10,7 @@ Widget wrapWithApp(
   Widget child, {
   SettingsProvider? settings,
   PdfProvider? pdf,
+  double textScale = 1,
 }) {
   return MultiProvider(
     providers: [
@@ -17,6 +18,12 @@ Widget wrapWithApp(
       ChangeNotifierProvider(create: (_) => pdf ?? PdfProvider()),
     ],
     child: MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       theme: ThemeData.light(
         useMaterial3: false,
       ).copyWith(extensions: const [AppColors.light]),

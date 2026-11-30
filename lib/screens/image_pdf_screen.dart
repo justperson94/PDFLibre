@@ -15,6 +15,7 @@ import '../services/file_service.dart';
 import '../services/image_pdf_service.dart';
 import '../services/output_file_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common/reorder_handle.dart';
 
 class ImagePdfScreen extends StatefulWidget {
   const ImagePdfScreen({super.key, this.initialPaths = const []});
@@ -130,6 +131,18 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
       child: CallbackShortcuts(
         bindings: {
           SingleActivator(
+            LogicalKeyboardKey.keyO,
+            meta: Platform.isMacOS,
+            control: !Platform.isMacOS,
+          ): () {
+            if (!_busy) _pick();
+          },
+          SingleActivator(
+            LogicalKeyboardKey.keyS,
+            meta: Platform.isMacOS,
+            control: !Platform.isMacOS,
+          ): _save,
+          SingleActivator(
             LogicalKeyboardKey.keyZ,
             meta: Platform.isMacOS,
             control: !Platform.isMacOS,
@@ -177,7 +190,11 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                             onPressed: _busy
                                 ? null
                                 : () => Navigator.pop(context),
-                            icon: const Icon(LucideIcons.arrowLeft, size: 18),
+                            icon: Icon(
+                              LucideIcons.arrowLeft,
+                              size: 18,
+                              semanticLabel: s.close,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -201,7 +218,13 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                             onPressed: !_busy && _model.canUndo
                                 ? _model.undo
                                 : null,
-                            icon: const Icon(LucideIcons.undo2, size: 18),
+                            icon: Icon(
+                              LucideIcons.undo2,
+                              size: 18,
+                              semanticLabel: s.undoTooltip(
+                                Platform.isMacOS ? 'Cmd' : 'Ctrl',
+                              ),
+                            ),
                           ),
                           IconButton(
                             tooltip: s.redoTooltip(
@@ -210,7 +233,13 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                             onPressed: !_busy && _model.canRedo
                                 ? _model.redo
                                 : null,
-                            icon: const Icon(LucideIcons.redo2, size: 18),
+                            icon: Icon(
+                              LucideIcons.redo2,
+                              size: 18,
+                              semanticLabel: s.redoTooltip(
+                                Platform.isMacOS ? 'Cmd' : 'Ctrl',
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -267,7 +296,7 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                                 : null,
                             style: FilledButton.styleFrom(
                               backgroundColor: colors.accentPrimary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: colors.onAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -329,17 +358,15 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                       padding: const EdgeInsets.all(8),
                       child: Row(
                         children: [
-                          ReorderableDragStartListener(
+                          ReorderHandle(
                             index: index,
-                            enabled: !_busy,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(
-                                LucideIcons.gripVertical,
-                                size: 14,
-                                color: colors.foregroundMuted,
-                              ),
-                            ),
+                            label: p.basename(item.path),
+                            onEarlier: !_busy && index > 0
+                                ? () => _model.reorder(index, index - 1)
+                                : null,
+                            onLater: !_busy && index < _model.items.length - 1
+                                ? () => _model.reorder(index, index + 2)
+                                : null,
                           ),
                           SizedBox(
                             width: 42,
@@ -348,6 +375,7 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                               quarterTurns: item.quarterTurns,
                               child: Image.memory(
                                 item.thumbnail,
+                                excludeFromSemantics: true,
                                 fit: BoxFit.contain,
                               ),
                             ),
@@ -366,7 +394,8 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                                 Row(
                                   children: [
                                     IconButton(
-                                      tooltip: s.rotateRight,
+                                      tooltip:
+                                          '${s.rotateRight}: ${p.basename(item.path)}',
                                       constraints: const BoxConstraints(
                                         minWidth: 30,
                                         minHeight: 30,
@@ -375,13 +404,16 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                                       onPressed: _busy
                                           ? null
                                           : () => _model.rotate(item.id),
-                                      icon: const Icon(
+                                      icon: Icon(
                                         LucideIcons.rotateCw,
                                         size: 14,
+                                        semanticLabel:
+                                            '${s.rotateRight}: ${p.basename(item.path)}',
                                       ),
                                     ),
                                     IconButton(
-                                      tooltip: s.delete,
+                                      tooltip:
+                                          '${s.delete}: ${p.basename(item.path)}',
                                       constraints: const BoxConstraints(
                                         minWidth: 30,
                                         minHeight: 30,
@@ -390,7 +422,12 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                                       onPressed: _busy
                                           ? null
                                           : () => _model.remove(item.id),
-                                      icon: const Icon(LucideIcons.x, size: 14),
+                                      icon: Icon(
+                                        LucideIcons.x,
+                                        size: 14,
+                                        semanticLabel:
+                                            '${s.delete}: ${p.basename(item.path)}',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -471,6 +508,7 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
                           quarterTurns: item.quarterTurns,
                           child: Image.memory(
                             item.bytes,
+                            semanticLabel: p.basename(item.path),
                             fit: BoxFit.contain,
                             gaplessPlayback: true,
                           ),
@@ -501,6 +539,7 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
             ),
             const SizedBox(height: 24),
             DropdownButtonFormField<ImagePaper>(
+              isExpanded: true,
               initialValue: _paper,
               decoration: InputDecoration(
                 labelText: s.paper,
@@ -520,6 +559,7 @@ class _ImagePdfScreenState extends State<ImagePdfScreen> {
             ),
             const SizedBox(height: 20),
             DropdownButtonFormField<ImageOrientation>(
+              isExpanded: true,
               initialValue: _orientation,
               decoration: InputDecoration(
                 labelText: s.orientation,
