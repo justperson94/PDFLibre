@@ -18,9 +18,9 @@ class ViewerToolbar extends StatelessWidget {
 
   final int currentPage;
   final int totalPages;
-  final VoidCallback onFitWidth;
-  final VoidCallback onActualSize;
-  final VoidCallback onFitHeight;
+  final VoidCallback? onFitWidth;
+  final VoidCallback? onActualSize;
+  final VoidCallback? onFitHeight;
   final VoidCallback onPrev;
   final VoidCallback onNext;
 

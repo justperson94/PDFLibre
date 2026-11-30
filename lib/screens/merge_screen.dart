@@ -14,6 +14,7 @@ import '../providers/page_mix_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
+import '../services/pdf_edit_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common/reorder_handle.dart';
 import '../utils/pdf_open_helper.dart';
@@ -24,7 +25,9 @@ enum _MergeMode { fileOrder, pageMix }
 
 /// PDF merge full screen
 class MergeScreen extends StatefulWidget {
-  const MergeScreen({super.key, this.initialPaths});
+  const MergeScreen({super.key, this.initialPaths, this.initialEdit});
+
+  final PdfEditInput? initialEdit;
 
   final List<String>? initialPaths;
 
@@ -45,7 +48,8 @@ class _MergeScreenState extends State<MergeScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialPaths != null && widget.initialPaths!.isNotEmpty) {
+    if (widget.initialEdit != null ||
+        (widget.initialPaths != null && widget.initialPaths!.isNotEmpty)) {
       _loadInitialFiles();
     }
   }
@@ -53,7 +57,42 @@ class _MergeScreenState extends State<MergeScreen> {
   bool _isDragging = false;
 
   Future<void> _loadInitialFiles() async {
-    await _loadPaths(widget.initialPaths!);
+    final input = widget.initialEdit;
+    if (input != null) {
+      try {
+        final bytes = await PdfEditService.encode(
+          input,
+          preserveEncryption: false,
+        );
+        if (!mounted) return;
+        final doc = await PdfDocument.openData(bytes);
+        if (!mounted) {
+          await doc.dispose();
+          return;
+        }
+        final file = _MergeFile(
+          path: input.sourcePath,
+          name: Uri.file(input.sourcePath).pathSegments.last,
+          size: FileService.formatFileSize(bytes.length),
+          document: doc,
+        );
+        file.selectedPages.addAll(List.generate(doc.pages.length, (i) => i));
+        _files.add(file);
+        _activeFileIndex = 0;
+        setState(() {});
+        await _pageMix.addSource(input.sourcePath, bytesOverride: bytes);
+      } catch (e) {
+        debugPrint('[PDFLibre] Merge edit snapshot failed: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(S.of(context).cannotOpenFile)));
+        }
+      }
+    }
+    if (mounted && widget.initialPaths != null) {
+      await _loadPaths(widget.initialPaths!);
+    }
   }
 
   int get _totalSelectedPages =>

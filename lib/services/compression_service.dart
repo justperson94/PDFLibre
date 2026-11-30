@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'output_file_service.dart';
+import '../models/page_correction.dart';
+import 'pdf_edit_service.dart';
 import 'qpdf_service.dart';
 
 enum CompressionMode { lossless, imageQuality }
@@ -19,12 +21,14 @@ class CompressionInput {
     this.password,
     this.pageOrder = const [],
     this.rotations = const {},
+    this.corrections = const {},
   });
   final Uint8List bytes;
   final String sourcePath;
   final String? password;
   final List<int> pageOrder;
   final Map<int, int> rotations;
+  final Map<int, PageCorrection> corrections;
 }
 
 /// Owns exactly the files shown in the result preview until saved or discarded.
@@ -105,7 +109,33 @@ class CompressionJob {
         (entry) => entry.$1 != entry.$2,
       );
       final changedRotation = input.rotations.values.any((r) => r % 360 != 0);
-      if (changedOrder || changedRotation) {
+      if (input.corrections.isNotEmpty) {
+        final edits = PdfEditInput(
+          bytes: input.bytes,
+          sourcePath: input.sourcePath,
+          pageOrder: input.pageOrder,
+          rotations: input.rotations,
+          corrections: input.corrections,
+          password: input.password,
+        );
+        final bytes = await PdfEditService.encode(
+          edits,
+          preserveEncryption: false,
+        );
+        _checkCancelled();
+        final raw = File(p.join(dir.path, 'corrected.pdf'));
+        await raw.writeAsBytes(bytes);
+        original = raw;
+        if (input.password != null) {
+          original = File(p.join(dir.path, 'edited.pdf'));
+          await _run(dir, [
+            '--copy-encryption=${source.path}',
+            '--encryption-file-password=${input.password}',
+            raw.path,
+            original.path,
+          ]);
+        }
+      } else if (changedOrder || changedRotation) {
         original = File(p.join(dir.path, 'edited.pdf'));
         await _run(dir, [
           if (input.password != null) '--password=${input.password}',

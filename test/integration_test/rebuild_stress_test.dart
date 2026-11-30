@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:pdflibre/models/page_correction.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdflibre/providers/pdf_provider.dart';
@@ -13,7 +16,7 @@ void main() {
   final cycles =
       int.tryParse(Platform.environment['PDFLIBRE_REBUILD_CYCLES'] ?? '') ?? 3;
   test(
-    'large PDF rapid edits settle on the latest state and close cleanly',
+    'large PDF rapid edits and fine corrections settle and close cleanly',
     () async {
       Pdfrx.pdfiumModulePath = pdfium;
       Pdfrx.getCacheDirectory = () => Directory.systemTemp.path;
@@ -44,6 +47,10 @@ void main() {
           }
           final before = provider.viewerVersion;
           provider.applyRotation(0, clockwise: true);
+          provider.applyCorrections({
+            0: const PageCorrection(2.3),
+            599: const PageCorrection(-1.7, keepAll: false),
+          });
           final deadline = DateTime.now().add(const Duration(seconds: 15));
           while ((identical(provider.pdfBytes, provider.originalPdfBytes) ||
                   provider.viewerVersion == before) &&
@@ -57,8 +64,17 @@ void main() {
           final result = await PdfDocument.openData(provider.pdfBytes!);
           try {
             expect(result.pages, hasLength(600));
-            expect(result.pages.first.width, closeTo(842, 1));
-            expect(result.pages.first.height, closeTo(595, 1));
+            final radians = 2.3 * math.pi / 180;
+            expect(
+              result.pages.first.width,
+              closeTo(842 * math.cos(radians) + 595 * math.sin(radians), 1),
+            );
+            expect(
+              result.pages.first.height,
+              closeTo(595 * math.cos(radians) + 842 * math.sin(radians), 1),
+            );
+            expect(result.pages.last.width, closeTo(595, 1));
+            expect(result.pages.last.height, closeTo(842, 1));
             expect(
               (await result.pages.first.loadText())!.fullText,
               contains('page 1 of 600'),
@@ -90,7 +106,7 @@ void main() {
         final result = {
           'fixture_bytes': await File(fixture!).length(),
           'cycles': cycles,
-          'edits': cycles * 10,
+          'edits': cycles * 11,
           'elapsed_ms': watch.elapsedMilliseconds,
           'sampled_peak_rss': samples.reduce((a, b) => a > b ? a : b),
           'process_peak_rss': ProcessInfo.maxRss,
