@@ -304,6 +304,7 @@ class _RotationEditorState extends State<RotationEditor> {
                     ),
                     if (widget.editing && (_grid || _dragging))
                       Positioned.fill(
+                        key: const ValueKey('rotation-grid-layer'),
                         child: IgnorePointer(
                           child: CustomPaint(
                             key: const ValueKey('rotation-grid'),
@@ -314,6 +315,7 @@ class _RotationEditorState extends State<RotationEditor> {
                     if (widget.editing && !_compare) ...[
                       if (_dragging || _grid)
                         Center(
+                          key: const ValueKey('rotation-outline-layer'),
                           child: IgnorePointer(
                             child: Transform.rotate(
                               angle: radians,
@@ -328,6 +330,9 @@ class _RotationEditorState extends State<RotationEditor> {
                           ),
                         ),
                       Positioned(
+                        // Keep the gesture, focus and semantics node alive when
+                        // inserting/removing the decorative Positioned layer.
+                        key: const ValueKey('rotation-handle-layer'),
                         left: handle.dx - 20,
                         top: handle.dy - 20,
                         child: CallbackShortcuts(

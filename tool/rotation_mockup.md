@@ -19,3 +19,17 @@ flutter run -d macos -t tool/rotation_mockup.dart
 `tool/rotation_native_qa.dart`는 macOS 네이티브 호스트에서 감지·PDFium 변환·Undo/Redo·저장·텍스트 유지·압축·암호 보존을 검사하는 별도 QA 진입점이다. `PDFLIBRE_QA_OUTPUT` 환경변수 또는 앱 번들 상위의 `rotation-native-mac` 폴더에 결과를 기록한다. 일반 `lib/main.dart`에는 QA 실행이 포함되지 않는다.
 
 검증 결과와 제한 사항: 프로젝트 `output/integration-20261130/rotation-integration-verification.md`.
+
+## macOS 접근성 검증
+
+macOS 실행기는 일반 앱처럼 네이티브 접근성 활성화 상태를 따른다. Dart의
+`ensureSemantics()`를 계속 유지하면 macOS가 접근성 브리지를 새로 만들었을 때
+전체 트리 대신 증분 갱신만 전달될 수 있다. Linux의 관측용 핸들은 유지한다.
+
+`tool/rotation_semantics_qa.dart`는 같은 화면을 실행하며 네이티브 활성화 상태와
+전달한 노드 갱신을 앱 번들 옆 `rotation-semantics-diagnostics`에 기록한다.
+테스트 PDF·UI 노드의 텍스트도 기록하므로 합성 문서 검증에 사용한다.
+`--dart-define=ROTATION_FORCE_SEMANTICS=true`는 이전 QA 시작 조건을 재현하는
+진단 전용 옵션이다. 정상 검증에는 지정하지 않는다.
+
+2026-12-01 수정·검증 기록: `output/rotation-crash-fix-20261201/report.html`.
