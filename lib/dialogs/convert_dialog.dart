@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../providers/pdf_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
 import '../theme/app_theme.dart';
@@ -109,7 +110,13 @@ class _ConvertDialogState extends State<_ConvertDialog> {
     }
 
     // Pick save directory
-    final dir = await FileService.pickSaveDirectory();
+    final settings = context.read<SettingsProvider>();
+    final dir = await FileService.pickSaveDirectory(
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
+    );
     if (dir == null || !mounted) return;
 
     Navigator.of(context).pop(

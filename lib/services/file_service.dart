@@ -53,10 +53,13 @@ class FileService {
   }
 
   /// Pick save directory
-  static Future<String?> pickSaveDirectory({String? dialogTitle}) async {
+  static Future<String?> pickSaveDirectory({
+    String? dialogTitle,
+    String? initialDirectoryOverride,
+  }) async {
     final dir = await FilePicker.platform.getDirectoryPath(
       dialogTitle: dialogTitle ?? '저장 위치 선택',
-      initialDirectory: _lastDirectory,
+      initialDirectory: _resolveInitialDirectory(initialDirectoryOverride),
     );
     if (dir != null) _lastDirectory = dir;
     return dir;
