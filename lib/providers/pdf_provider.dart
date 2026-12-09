@@ -36,6 +36,9 @@ class PdfProvider extends ChangeNotifier {
   String? _password;
 
   Timer? _encodeTimer;
+  bool _rebuilding = false;
+  bool _rebuildRequested = false;
+  bool _disposed = false;
 
   // === Getters ===
   PdfDocument? get document => _document;
@@ -90,6 +93,7 @@ class PdfProvider extends ChangeNotifier {
     String filePath, {
     PdfPasswordProvider? passwordProvider,
   }) async {
+    if (_disposed) return false;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -102,6 +106,7 @@ class PdfProvider extends ChangeNotifier {
 
       // Read file as bytes and pass directly to pdfium (bypasses macOS sandbox)
       final bytes = await file.readAsBytes();
+      if (_disposed) return false;
 
       // Wrap the caller's PasswordProvider so we can capture the password
       // that successfully unlocked the document. pdfrx invokes the provider
@@ -121,6 +126,10 @@ class PdfProvider extends ChangeNotifier {
         sourceName: filePath,
         passwordProvider: captureProvider,
       );
+      if (_disposed) {
+        await document.dispose();
+        return false;
+      }
       // Commit only after opening succeeds. A failed/cancelled replacement
       // must retain the current document, edits and the screen's context.
       _encodeTimer?.cancel();
@@ -146,6 +155,7 @@ class PdfProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
+      if (_disposed) return false;
       _isLoading = false;
       _error = e.toString();
       notifyListeners();
@@ -225,7 +235,26 @@ class PdfProvider extends ChangeNotifier {
 
   /// Debounced viewer bytes rebuild
   Future<void> _rebuildViewerBytes() async {
-    if (_document == null || _originalPdfBytes == null) return;
+    if (_disposed || _document == null || _originalPdfBytes == null) return;
+    if (_rebuilding) {
+      _rebuildRequested = true;
+      return;
+    }
+    _rebuilding = true;
+    try {
+      do {
+        _rebuildRequested = false;
+        await _rebuildCurrentVersion();
+      } while (_rebuildRequested && !_disposed);
+    } finally {
+      _rebuilding = false;
+    }
+  }
+
+  bool _isCurrentRebuild(int version) => !_disposed && _version == version;
+
+  Future<void> _rebuildCurrentVersion() async {
+    if (_disposed || _document == null || _originalPdfBytes == null) return;
     final versionAtStart = _version;
 
     if (_rotations.isEmpty && _isDefaultOrder) {
@@ -239,19 +268,24 @@ class PdfProvider extends ChangeNotifier {
 
     PdfDocument? sourceDoc;
     PdfDocument? targetDoc;
+    final originalBytes = _originalPdfBytes!;
+    final order = List<int>.of(_pageOrder);
+    final rotations = Map<int, int>.of(_rotations);
+    final cachedPassword = _password;
     try {
-      final cachedPassword = _password;
       sourceDoc = await PdfDocument.openData(
-        _originalPdfBytes!,
+        originalBytes,
         sourceName: 'temp_source',
         passwordProvider: cachedPassword == null ? null : () => cachedPassword,
       );
+      if (!_isCurrentRebuild(versionAtStart)) return;
       targetDoc = await PdfDocument.createNew(sourceName: 'temp_target');
+      if (!_isCurrentRebuild(versionAtStart)) return;
 
       final newPages = <PdfPage>[];
-      for (final origIdx in _pageOrder) {
+      for (final origIdx in order) {
         var page = sourceDoc.pages[origIdx];
-        final turns = ((_rotations[origIdx] ?? 0) % 360) ~/ 90;
+        final turns = ((rotations[origIdx] ?? 0) % 360) ~/ 90;
         for (var t = 0; t < turns; t++) {
           page = page.rotatedCW90();
         }
@@ -259,9 +293,10 @@ class PdfProvider extends ChangeNotifier {
       }
       targetDoc.pages = newPages;
       await targetDoc.assemble();
+      if (!_isCurrentRebuild(versionAtStart)) return;
       final bytes = await targetDoc.encodePdf();
 
-      if (_version != versionAtStart) return;
+      if (!_isCurrentRebuild(versionAtStart)) return;
 
       _pdfBytes = bytes;
       _viewerVersion++;
@@ -269,16 +304,22 @@ class PdfProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('[PDFLibre] Rebuild viewer bytes failed: $e');
     } finally {
-      // assemble()/encodePdf()가 던져도 네이티브 문서 핸들이 누수되지 않게
-      // 성공/실패 공통 경로에서 해제한다.
-      targetDoc?.dispose();
-      sourceDoc?.dispose();
+      // 새 작업을 시작하기 전에 네이티브 문서의 비동기 해제를 기다린다.
+      // 한 문서의 해제가 실패해도 다른 문서는 반드시 해제한다.
+      for (final document in [targetDoc, sourceDoc]) {
+        try {
+          await document?.dispose();
+        } catch (e) {
+          debugPrint('[PDFLibre] Rebuild document cleanup failed: $e');
+        }
+      }
     }
   }
 
   /// Close document
   void closeDocument() {
     _encodeTimer?.cancel();
+    _rebuildRequested = false;
     // 진행 중인 _rebuildViewerBytes가 있다면 버전 가드에 걸려 결과를 버리게
     // 한다 — 닫힌 문서의 바이트가 _pdfBytes로 되살아나는 것을 방지.
     _version++;
@@ -323,8 +364,15 @@ class PdfProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _version++;
+    _rebuildRequested = false;
     _encodeTimer?.cancel();
     _document?.dispose();
+    _document = null;
+    _pdfBytes = null;
+    _originalPdfBytes = null;
+    _password = null;
     super.dispose();
   }
 }
