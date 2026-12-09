@@ -49,22 +49,29 @@ class _ToggleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: selected ? colors.surfaceTertiary : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-        child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: tooltip,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: selected ? colors.surfaceTertiary : Colors.transparent,
           borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppTheme.spacingSm),
-            child: Icon(
-              icon,
-              size: AppTheme.spacingMd + AppTheme.spacingXs,
-              color: selected
-                  ? colors.accentPrimary
-                  : colors.foregroundSecondary,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spacingSm),
+              child: Icon(
+                icon,
+                size: AppTheme.spacingMd + AppTheme.spacingXs,
+                color: selected
+                    ? colors.accentPrimary
+                    : colors.foregroundSecondary,
+              ),
             ),
           ),
         ),

@@ -281,7 +281,7 @@ jobs:
           # Rewrite the rpath so qpdf finds its libs at $ORIGIN/lib instead
           # of the build host's absolute path.
           patchelf --set-rpath '$ORIGIN/lib' "$BUNDLE/qpdf"
-          LD_LIBRARY_PATH="$BUNDLE/lib" "$BUNDLE/qpdf" --version
+          bash linux/packaging/verify_bundle.sh "$BUNDLE"
 
       - name: Resolve build metadata
         id: meta

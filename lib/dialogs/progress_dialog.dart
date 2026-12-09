@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
@@ -10,79 +12,163 @@ class CancelToken {
   void cancel() => _cancelled = true;
 }
 
-/// Shows a progress dialog and runs the task.
+/// Runs the task immediately and shows the existing progress dialog if needed.
+///
+/// [showDelay] avoids flashing a dialog for short tasks. A displayed dialog can
+/// remain visible for [minVisibleDuration], without delaying the actual task.
+/// Cancellation sets the token before invoking [onCancel] and waits for the task
+/// to finish before removing the dialog. The callback may cancel a native task.
 ///
 /// Returns true on completion, false on cancel/error.
 Future<bool> runWithProgressDialog({
   required BuildContext context,
   required String title,
+  Duration showDelay = Duration.zero,
+  Duration minVisibleDuration = Duration.zero,
+  VoidCallback? onCancel,
   required Future<void> Function(
     void Function(int current, int total) onProgress,
     CancelToken cancelToken,
   )
   task,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _ProgressDialog(title: title, task: task),
-  );
-  return result ?? false;
-}
+  if (!context.mounted) return false;
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final cancelToken = CancelToken();
+  final progress = ValueNotifier(const _ProgressState());
+  DialogRoute<void>? route;
+  Timer? showTimer;
+  Timer? minimumTimer;
+  Completer<void>? minimumVisible;
+  var taskFinished = false;
+  var succeeded = false;
 
-class _ProgressDialog extends StatefulWidget {
-  const _ProgressDialog({required this.title, required this.task});
-
-  final String title;
-  final Future<void> Function(
-    void Function(int current, int total) onProgress,
-    CancelToken cancelToken,
-  )
-  task;
-
-  @override
-  State<_ProgressDialog> createState() => _ProgressDialogState();
-}
-
-class _ProgressDialogState extends State<_ProgressDialog> {
-  int _current = 0;
-  int _total = 1;
-  final _cancelToken = CancelToken();
-  bool _cancelling = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _runTask());
+  void finishMinimumWait() {
+    minimumTimer?.cancel();
+    final wait = minimumVisible;
+    if (wait != null && !wait.isCompleted) wait.complete();
   }
 
-  Future<void> _runTask() async {
+  void cancel() {
+    if (cancelToken.isCancelled) return;
+    cancelToken.cancel();
+    final before = progress.value;
+    progress.value = _ProgressState(
+      current: before.current,
+      total: before.total,
+      cancelling: true,
+    );
     try {
-      await widget.task((current, total) {
-        if (mounted && !_cancelling) {
-          setState(() {
-            _current = current;
-            _total = total;
-          });
-        }
-      }, _cancelToken);
-      if (mounted) {
-        Navigator.of(context).pop(!_cancelToken.isCancelled);
-      }
-    } catch (_) {
-      if (mounted) Navigator.of(context).pop(false);
+      if (context.mounted) onCancel?.call();
+    } catch (error, stack) {
+      debugPrint('[PDFLibre] Progress cancellation failed: $error\n$stack');
     }
   }
 
-  void _onCancel() {
-    _cancelToken.cancel();
-    setState(() => _cancelling = true);
+  void showProgress() {
+    if (taskFinished) return;
+    if (!context.mounted || !navigator.mounted) {
+      cancelToken.cancel();
+      return;
+    }
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
+    final dialog = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor:
+          DialogTheme.of(context).barrierColor ??
+          Theme.of(context).dialogTheme.barrierColor ??
+          Colors.black54,
+      themes: themes,
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      builder: (_) => ValueListenableBuilder<_ProgressState>(
+        valueListenable: progress,
+        builder: (context, state, _) => _ProgressDialog(
+          title: title,
+          current: state.current,
+          total: state.total,
+          cancelling: state.cancelling,
+          onCancel: cancel,
+        ),
+      ),
+    );
+    route = dialog;
+    if (minVisibleDuration > Duration.zero) {
+      minimumVisible = Completer<void>();
+      minimumTimer = Timer(minVisibleDuration, finishMinimumWait);
+    }
+    unawaited(
+      navigator.push<void>(dialog).then((_) {
+        // A parent navigator may remove this route while the task is active.
+        // Never treat a result from that abandoned dialog as successful.
+        if (!taskFinished) cancelToken.cancel();
+        finishMinimumWait();
+      }),
+    );
   }
+
+  if (showDelay > Duration.zero) {
+    showTimer = Timer(showDelay, showProgress);
+  } else {
+    showProgress();
+  }
+
+  try {
+    await task((current, total) {
+      if (taskFinished || cancelToken.isCancelled) return;
+      progress.value = _ProgressState(current: current, total: total);
+    }, cancelToken);
+    succeeded = true;
+  } catch (error, stack) {
+    debugPrint('[PDFLibre] Progress task failed: $error\n$stack');
+  } finally {
+    taskFinished = true;
+    showTimer?.cancel();
+    final dialog = route;
+    if (dialog != null && dialog.isActive && minimumVisible != null) {
+      await minimumVisible!.future;
+    }
+    // Remove only our route, even if another dialog is now above it.
+    if (navigator.mounted && dialog != null && dialog.isActive) {
+      navigator.removeRoute(dialog);
+    }
+    finishMinimumWait();
+    progress.dispose();
+  }
+  return succeeded && !cancelToken.isCancelled && context.mounted;
+}
+
+class _ProgressState {
+  const _ProgressState({
+    this.current = 0,
+    this.total = 1,
+    this.cancelling = false,
+  });
+
+  final int current;
+  final int total;
+  final bool cancelling;
+}
+
+class _ProgressDialog extends StatelessWidget {
+  const _ProgressDialog({
+    required this.title,
+    required this.current,
+    required this.total,
+    required this.cancelling,
+    required this.onCancel,
+  });
+
+  final String title;
+  final int current;
+  final int total;
+  final bool cancelling;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final progress = _total > 0 ? _current / _total : 0.0;
+    final progress = total > 0 ? (current / total).clamp(0.0, 1.0) : 0.0;
     final percent = (progress * 100).round();
 
     return PopScope(
@@ -104,7 +190,7 @@ class _ProgressDialogState extends State<_ProgressDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.title,
+                      title,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -142,9 +228,9 @@ class _ProgressDialogState extends State<_ProgressDialog> {
                     ),
                     const SizedBox(height: AppTheme.spacingSm),
                     Text(
-                      _cancelling
+                      cancelling
                           ? s.cancelling
-                          : s.progressText(_current, _total),
+                          : s.progressText(current, total),
                       style: TextStyle(
                         fontSize: 13,
                         color: context.colors.foregroundMuted,
@@ -168,9 +254,9 @@ class _ProgressDialogState extends State<_ProgressDialog> {
                     ),
                     side: BorderSide(color: context.colors.borderSubtle),
                   ),
-                  onPressed: _cancelling ? null : _onCancel,
+                  onPressed: cancelling ? null : onCancel,
                   child: Text(
-                    _cancelling ? s.cancelling : s.cancel,
+                    cancelling ? s.cancelling : s.cancel,
                     style: TextStyle(color: context.colors.foregroundSecondary),
                   ),
                 ),

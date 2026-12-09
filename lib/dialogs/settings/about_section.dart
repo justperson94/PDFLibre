@@ -114,13 +114,15 @@ class AboutSection extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'github.com/justperson94/PDFLibre',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: context.colors.accentPrimary,
-                      decoration: TextDecoration.underline,
+                  Flexible(
+                    child: Text(
+                      'github.com/justperson94/PDFLibre',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: context.colors.accentPrimary,
+                        decoration: TextDecoration.underline,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -192,23 +194,33 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: context.colors.foregroundSecondary,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: context.colors.foregroundSecondary,
+              ),
             ),
           ),
-          const Spacer(),
-          valueWidget ??
-              Text(
-                value!,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: context.colors.foregroundPrimary,
-                ),
-              ),
+          const SizedBox(width: AppTheme.spacingMd),
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child:
+                  valueWidget ??
+                  Text(
+                    value!,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: context.colors.foregroundPrimary,
+                    ),
+                  ),
+            ),
+          ),
         ],
       ),
     );

@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../providers/pdf_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common/choice_control.dart';
 import '../utils/constants.dart';
 
 /// Image conversion result
@@ -109,7 +111,13 @@ class _ConvertDialogState extends State<_ConvertDialog> {
     }
 
     // Pick save directory
-    final dir = await FileService.pickSaveDirectory();
+    final settings = context.read<SettingsProvider>();
+    final dir = await FileService.pickSaveDirectory(
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
+    );
     if (dir == null || !mounted) return;
 
     Navigator.of(context).pop(
@@ -181,22 +189,27 @@ class _ConvertDialogState extends State<_ConvertDialog> {
   Widget _buildHeader() {
     final s = context.s;
     return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingXl),
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacingXl,
+        vertical: AppTheme.spacingSm,
+      ),
       child: Row(
         children: [
-          Text(
-            s.convertTitle,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: context.colors.foregroundPrimary,
+          Expanded(
+            child: Text(
+              s.convertTitle,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: context.colors.foregroundPrimary,
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: AppTheme.spacingSm),
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(LucideIcons.x, size: 20),
+            icon: Icon(LucideIcons.x, size: 20, semanticLabel: s.close),
             color: context.colors.foregroundSecondary,
             tooltip: s.close,
           ),
@@ -212,7 +225,9 @@ class _ConvertDialogState extends State<_ConvertDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: AppTheme.spacingXl,
+          runSpacing: AppTheme.spacingXs,
           children: [
             Text(
               s.pageSelection,
@@ -222,7 +237,6 @@ class _ConvertDialogState extends State<_ConvertDialog> {
                 color: context.colors.foregroundPrimary,
               ),
             ),
-            const Spacer(),
             Text(
               s.totalPages(pdf.pageCount),
               style: TextStyle(
@@ -240,7 +254,8 @@ class _ConvertDialogState extends State<_ConvertDialog> {
           runSpacing: AppTheme.spacingSm,
           children: List.generate(3, (i) {
             final selected = _pageSelection == i;
-            return GestureDetector(
+            return ChoiceControl(
+              selected: selected,
               onTap: () => setState(() => _pageSelection = i),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -328,7 +343,8 @@ class _ConvertDialogState extends State<_ConvertDialog> {
             i,
           ) {
             final selected = _formatSelection == i;
-            return GestureDetector(
+            return ChoiceControl(
+              selected: selected,
               onTap: () => setState(() => _formatSelection = i),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -370,7 +386,9 @@ class _ConvertDialogState extends State<_ConvertDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: AppTheme.spacingXl,
+          runSpacing: AppTheme.spacingXs,
           children: [
             Text(
               s.resolutionDpi,
@@ -380,7 +398,6 @@ class _ConvertDialogState extends State<_ConvertDialog> {
                 color: context.colors.foregroundPrimary,
               ),
             ),
-            const Spacer(),
             Text(
               _dpiSelection < _dpiPresets.length
                   ? '${_dpiPresets[_dpiSelection]}'
@@ -399,7 +416,8 @@ class _ConvertDialogState extends State<_ConvertDialog> {
           runSpacing: AppTheme.spacingSm,
           children: List.generate(labels.length, (i) {
             final selected = _dpiSelection == i;
-            return GestureDetector(
+            return ChoiceControl(
+              selected: selected,
               onTap: () => setState(() => _dpiSelection = i),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -510,11 +528,14 @@ class _ConvertDialogState extends State<_ConvertDialog> {
             min: 1,
             max: 100,
             value: _quality,
+            semanticFormatterCallback: (value) =>
+                '${s.quality}: ${value.round()}%',
             onChanged: (v) => setState(() => _quality = v),
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          spacing: AppTheme.spacingMd,
+          runSpacing: AppTheme.spacingXs,
           children: [
             Text(
               s.qualityLow,

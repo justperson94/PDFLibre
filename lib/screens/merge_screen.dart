@@ -5,14 +5,18 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:provider/provider.dart';
 
 import '../dialogs/progress_dialog.dart';
 import '../l10n/strings.dart';
 import '../providers/page_mix_history_provider.dart';
 import '../providers/page_mix_provider.dart';
+import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
+import '../services/pdf_edit_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common/reorder_handle.dart';
 import '../utils/pdf_open_helper.dart';
 import 'page_mix_view.dart';
 
@@ -21,7 +25,9 @@ enum _MergeMode { fileOrder, pageMix }
 
 /// PDF merge full screen
 class MergeScreen extends StatefulWidget {
-  const MergeScreen({super.key, this.initialPaths});
+  const MergeScreen({super.key, this.initialPaths, this.initialEdit});
+
+  final PdfEditInput? initialEdit;
 
   final List<String>? initialPaths;
 
@@ -42,7 +48,8 @@ class _MergeScreenState extends State<MergeScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialPaths != null && widget.initialPaths!.isNotEmpty) {
+    if (widget.initialEdit != null ||
+        (widget.initialPaths != null && widget.initialPaths!.isNotEmpty)) {
       _loadInitialFiles();
     }
   }
@@ -50,7 +57,42 @@ class _MergeScreenState extends State<MergeScreen> {
   bool _isDragging = false;
 
   Future<void> _loadInitialFiles() async {
-    await _loadPaths(widget.initialPaths!);
+    final input = widget.initialEdit;
+    if (input != null) {
+      try {
+        final bytes = await PdfEditService.encode(
+          input,
+          preserveEncryption: false,
+        );
+        if (!mounted) return;
+        final doc = await PdfDocument.openData(bytes);
+        if (!mounted) {
+          await doc.dispose();
+          return;
+        }
+        final file = _MergeFile(
+          path: input.sourcePath,
+          name: Uri.file(input.sourcePath).pathSegments.last,
+          size: FileService.formatFileSize(bytes.length),
+          document: doc,
+        );
+        file.selectedPages.addAll(List.generate(doc.pages.length, (i) => i));
+        _files.add(file);
+        _activeFileIndex = 0;
+        setState(() {});
+        await _pageMix.addSource(input.sourcePath, bytesOverride: bytes);
+      } catch (e) {
+        debugPrint('[PDFLibre] Merge edit snapshot failed: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(S.of(context).cannotOpenFile)));
+        }
+      }
+    }
+    if (mounted && widget.initialPaths != null) {
+      await _loadPaths(widget.initialPaths!);
+    }
   }
 
   int get _totalSelectedPages =>
@@ -140,11 +182,16 @@ class _MergeScreenState extends State<MergeScreen> {
 
   Future<void> _addFiles() async {
     final s = S.of(context);
+    final mode = _mode;
     final paths = await FileService.pickMultiplePdfFiles(
       dialogTitle: s.addFiles,
     );
     if (paths.isEmpty || !mounted) return;
-    await _loadPaths(paths);
+    if (mode == _MergeMode.pageMix) {
+      await _addPathsToPageMix(paths);
+    } else {
+      await _loadPaths(paths);
+    }
   }
 
   void _removeFile(int index) {
@@ -182,9 +229,14 @@ class _MergeScreenState extends State<MergeScreen> {
       return;
     }
 
+    final settings = context.read<SettingsProvider>();
     final path = await FileService.pickSaveFile(
       defaultName: '${s.merge}.pdf',
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.saveDialogTitle,
     );
     if (path == null || !mounted) return;
@@ -313,24 +365,28 @@ class _MergeScreenState extends State<MergeScreen> {
   Widget _buildModeTab(String label, _MergeMode mode) {
     final active = _mode == mode;
     final colors = context.colors;
-    return InkWell(
-      onTap: () => setState(() => _mode = mode),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: active ? colors.accentPrimary : Colors.transparent,
-              width: 2,
+    return Semantics(
+      button: true,
+      selected: active,
+      child: InkWell(
+        onTap: () => setState(() => _mode = mode),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active ? colors.accentPrimary : Colors.transparent,
+                width: 2,
+              ),
             ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? colors.accentPrimary : colors.foregroundSecondary,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              color: active ? colors.accentPrimary : colors.foregroundSecondary,
+            ),
           ),
         ),
       ),
@@ -458,6 +514,21 @@ class _MergeScreenState extends State<MergeScreen> {
     );
   }
 
+  void _reorderFile(int oldIndex, int newIndex) {
+    setState(() {
+      if (newIndex > oldIndex) newIndex--;
+      final file = _files.removeAt(oldIndex);
+      _files.insert(newIndex, file);
+      if (_activeFileIndex == oldIndex) {
+        _activeFileIndex = newIndex;
+      } else if (oldIndex < _activeFileIndex && newIndex >= _activeFileIndex) {
+        _activeFileIndex--;
+      } else if (oldIndex > _activeFileIndex && newIndex <= _activeFileIndex) {
+        _activeFileIndex++;
+      }
+    });
+  }
+
   Widget _buildFileSidebar() {
     final s = context.s;
     return Container(
@@ -503,27 +574,13 @@ class _MergeScreenState extends State<MergeScreen> {
             child: ReorderableListView.builder(
               buildDefaultDragHandles: false,
               itemCount: _files.length,
-              onReorder: (oldIndex, newIndex) {
-                setState(() {
-                  if (newIndex > oldIndex) newIndex--;
-                  final file = _files.removeAt(oldIndex);
-                  _files.insert(newIndex, file);
-                  if (_activeFileIndex == oldIndex) {
-                    _activeFileIndex = newIndex;
-                  } else if (oldIndex < _activeFileIndex &&
-                      newIndex >= _activeFileIndex) {
-                    _activeFileIndex--;
-                  } else if (oldIndex > _activeFileIndex &&
-                      newIndex <= _activeFileIndex) {
-                    _activeFileIndex++;
-                  }
-                });
-              },
+              onReorder: _reorderFile,
               itemBuilder: (context, i) {
                 final file = _files[i];
                 final active = i == _activeFileIndex;
                 return ReorderableDragStartListener(
-                  key: ValueKey(file.path),
+                  // Repeating a PDF is valid; each row needs its own identity.
+                  key: ObjectKey(file),
                   index: i,
                   child: InkWell(
                     onTap: () => setState(() => _activeFileIndex = i),
@@ -547,20 +604,15 @@ class _MergeScreenState extends State<MergeScreen> {
                       ),
                       child: Row(
                         children: [
-                          // Drag handle — same pattern as sidebar PageThumbnail
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              right: AppTheme.spacingXs,
-                            ),
-                            child: Icon(
-                              LucideIcons.gripVertical,
-                              size: 14,
-                              color: active
-                                  ? context.colors.surfacePrimary.withValues(
-                                      alpha: 0.7,
-                                    )
-                                  : context.colors.foregroundMuted,
-                            ),
+                          ReorderHandle(
+                            label: file.name,
+                            color: active ? context.colors.onAccent : null,
+                            onEarlier: i > 0
+                                ? () => _reorderFile(i, i - 1)
+                                : null,
+                            onLater: i < _files.length - 1
+                                ? () => _reorderFile(i, i + 2)
+                                : null,
                           ),
                           // First page thumbnail
                           Container(
@@ -611,8 +663,7 @@ class _MergeScreenState extends State<MergeScreen> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: active
-                                        ? context.colors.surfacePrimary
-                                              .withValues(alpha: 0.7)
+                                        ? context.colors.onAccent
                                         : context.colors.foregroundMuted,
                                   ),
                                 ),
@@ -630,6 +681,7 @@ class _MergeScreenState extends State<MergeScreen> {
                                       alpha: 0.7,
                                     )
                                   : context.colors.foregroundMuted,
+                              semanticLabel: s.removeFile,
                             ),
                             iconSize: 16,
                             constraints: const BoxConstraints(
@@ -686,6 +738,7 @@ class _MergeScreenState extends State<MergeScreen> {
                     ? false
                     : null,
                 tristate: true,
+                semanticLabel: s.selectAll,
                 onChanged: (v) {
                   setState(() {
                     if (file.selectedPages.length == pageCount) {
@@ -767,6 +820,7 @@ class _MergeScreenState extends State<MergeScreen> {
                                 height: 20,
                                 child: Checkbox(
                                   value: selected,
+                                  semanticLabel: s.pageLabel(index + 1),
                                   onChanged: (v) {
                                     setState(() {
                                       if (v == true) {

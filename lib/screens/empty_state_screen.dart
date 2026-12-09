@@ -1,8 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../dialogs/error_dialog.dart';
+import '../dialogs/compression_dialog.dart';
+import 'image_pdf_screen.dart';
 import '../dialogs/settings_dialog.dart';
 import '../l10n/strings.dart';
 import '../providers/pdf_provider.dart';
@@ -104,154 +108,214 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
         : colors.foregroundPrimary;
     final iconColor = dragging ? colors.accentPrimary : colors.foregroundMuted;
 
-    return Scaffold(
-      backgroundColor: colors.surfacePrimary,
-      body: Column(
-        children: [
-          // Top toolbar (48px) — logo only
-          _buildToolbar(s),
-          Divider(height: 1, color: colors.borderSubtle),
+    return CallbackShortcuts(
+      bindings: {
+        SingleActivator(
+          LogicalKeyboardKey.keyO,
+          meta: Platform.isMacOS,
+          control: !Platform.isMacOS,
+        ): _openFile,
+        SingleActivator(
+          LogicalKeyboardKey.comma,
+          meta: Platform.isMacOS,
+          control: !Platform.isMacOS,
+        ): () =>
+            showSettingsDialog(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: colors.surfacePrimary,
+          body: Column(
+            children: [
+              // Top toolbar (48px) — logo only
+              _buildToolbar(s),
+              Divider(height: 1, color: colors.borderSubtle),
 
-          // Center content with drop zone
-          Expanded(
-            child: Container(
-              color: colors.surfaceSecondary,
-              child: Center(
-                child: SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Drop zone card — fixed width so text swaps
-                        // don't resize the card during drag transition.
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
-                          width: 440,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 48,
-                            vertical: 40,
-                          ),
-                          decoration: BoxDecoration(
-                            color: dropZoneBg,
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.roundedXl,
-                            ),
-                            border: Border.all(
-                              color: dropZoneBorderColor,
-                              width: dropZoneBorderWidth,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.download,
-                                size: 56,
-                                color: iconColor,
+              // Center content with drop zone
+              Expanded(
+                child: Container(
+                  color: colors.surfaceSecondary,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Drop zone card — fixed width so text swaps
+                            // don't resize the card during drag transition.
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOut,
+                              width: 480,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 40,
                               ),
-                              const SizedBox(height: AppTheme.spacingXl),
-                              Text(
-                                s.dropHere,
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: headingColor,
+                              decoration: BoxDecoration(
+                                color: dropZoneBg,
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.roundedXl,
+                                ),
+                                border: Border.all(
+                                  color: dropZoneBorderColor,
+                                  width: dropZoneBorderWidth,
                                 ),
                               ),
-                              const SizedBox(height: AppTheme.spacingSm),
-                              Text(
-                                s.dropDescription,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: colors.foregroundSecondary,
-                                  height: 1.5,
-                                ),
-                              ),
-                              const SizedBox(height: AppTheme.spacingXl),
-                              FilledButton.icon(
-                                onPressed: _openFile,
-                                icon: const Icon(
-                                  LucideIcons.folderOpen,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  s.openPdfButton,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.download,
+                                    size: 56,
+                                    color: iconColor,
                                   ),
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: context.colors.accentPrimary,
-                                  foregroundColor:
-                                      context.colors.surfacePrimary,
-                                  minimumSize: const Size(180, 44),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      AppTheme.roundedMd,
+                                  const SizedBox(height: AppTheme.spacingXl),
+                                  Text(
+                                    s.dropHere,
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      color: headingColor,
                                     ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(height: AppTheme.spacingLg),
-                              Wrap(
-                                spacing: AppTheme.spacingSm,
-                                runSpacing: AppTheme.spacingSm,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  _FeatureChip(
-                                    icon: LucideIcons.rotateCw,
-                                    label: s.rotate,
+                                  const SizedBox(height: AppTheme.spacingSm),
+                                  Text(
+                                    s.dropDescription,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: colors.foregroundSecondary,
+                                      height: 1.5,
+                                    ),
                                   ),
-                                  _FeatureChip(
-                                    icon: LucideIcons.scissors,
-                                    label: s.split,
+                                  const SizedBox(height: AppTheme.spacingXl),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      FilledButton.icon(
+                                        onPressed: _openFile,
+                                        icon: const Icon(
+                                          LucideIcons.folderOpen,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          s.openPdfButton,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              context.colors.accentPrimary,
+                                          foregroundColor:
+                                              context.colors.surfacePrimary,
+                                          minimumSize: const Size(160, 44),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              AppTheme.roundedMd,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () =>
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const ImagePdfScreen(),
+                                              ),
+                                            ),
+                                        icon: const Icon(
+                                          LucideIcons.imagePlus,
+                                          size: 16,
+                                        ),
+                                        label: Text(s.imageToPdf),
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(160, 44),
+                                          foregroundColor:
+                                              colors.foregroundPrimary,
+                                          side: BorderSide(
+                                            color: colors.borderSubtle,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  _FeatureChip(
-                                    icon: LucideIcons.merge,
-                                    label: s.merge,
+                                  const SizedBox(height: AppTheme.spacingLg),
+                                  Wrap(
+                                    spacing: AppTheme.spacingSm,
+                                    runSpacing: AppTheme.spacingSm,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      _FeatureChip(
+                                        icon: LucideIcons.rotateCw,
+                                        label: s.rotate,
+                                      ),
+                                      _FeatureChip(
+                                        icon: LucideIcons.scissors,
+                                        label: s.split,
+                                      ),
+                                      _FeatureChip(
+                                        icon: LucideIcons.merge,
+                                        label: s.merge,
+                                      ),
+                                      _FeatureChip(
+                                        icon: LucideIcons.image,
+                                        label: s.pdfToImagesLabel,
+                                      ),
+                                      _FeatureChip(
+                                        icon: LucideIcons.minimize2,
+                                        label: s.compression,
+                                        onTap: () => openCompression(
+                                          context,
+                                          pickFile: true,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  _FeatureChip(
-                                    icon: LucideIcons.image,
-                                    label: s.convert,
+                                  const SizedBox(height: AppTheme.spacingMd),
+                                  Text(
+                                    s.multiFileMergeHint,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: context.colors.foregroundMuted,
+                                    ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: AppTheme.spacingMd),
-                              Text(
-                                s.multiFileMergeHint,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.colors.foregroundMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                            ),
 
-                        // Recent files section
-                        if (_recentFiles.isNotEmpty) ...[
-                          const SizedBox(height: AppTheme.spacingXl),
-                          _buildRecentFiles(s),
-                        ],
-                      ],
+                            // Recent files section
+                            if (_recentFiles.isNotEmpty) ...[
+                              const SizedBox(height: AppTheme.spacingXl),
+                              _buildRecentFiles(s),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
 
-          // Bottom status bar (32px)
-          StatusBar(
-            leftText: s.selectFilePrompt,
-            rightText: '${AppConstants.appName} ${AppConstants.appVersion}',
+              // Bottom status bar (32px)
+              StatusBar(
+                leftText: s.selectFilePrompt,
+                rightText: '${AppConstants.appName} ${AppConstants.appVersion}',
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -304,6 +368,7 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
               LucideIcons.settings,
               size: 18,
               color: context.colors.foregroundSecondary,
+              semanticLabel: s.settings,
             ),
             tooltip: s.settings,
             splashRadius: 16,
@@ -323,33 +388,36 @@ class _RecentFileItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fileName = Uri.file(path).pathSegments.last;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.spacingSm,
-          vertical: AppTheme.spacingXs + 2,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              LucideIcons.fileText,
-              size: 14,
-              color: context.colors.foregroundMuted,
-            ),
-            const SizedBox(width: AppTheme.spacingSm),
-            Expanded(
-              child: Text(
-                fileName,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.colors.foregroundSecondary,
-                ),
-                overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spacingSm,
+            vertical: AppTheme.spacingXs + 2,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.fileText,
+                size: 14,
+                color: context.colors.foregroundMuted,
               ),
-            ),
-          ],
+              const SizedBox(width: AppTheme.spacingSm),
+              Expanded(
+                child: Text(
+                  fileName,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.colors.foregroundSecondary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -357,35 +425,44 @@ class _RecentFileItem extends StatelessWidget {
 }
 
 class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.icon, required this.label});
+  const _FeatureChip({required this.icon, required this.label, this.onTap});
+
+  final VoidCallback? onTap;
 
   final IconData icon;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.spacingSm,
-        vertical: AppTheme.spacingXs,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: context.colors.foregroundSecondary),
-          const SizedBox(width: AppTheme.spacingXs),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: context.colors.foregroundSecondary,
-            ),
+    return Semantics(
+      button: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spacingSm,
+            vertical: AppTheme.spacingXs,
           ),
-        ],
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: context.colors.foregroundSecondary),
+              const SizedBox(width: AppTheme.spacingXs),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: context.colors.foregroundSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

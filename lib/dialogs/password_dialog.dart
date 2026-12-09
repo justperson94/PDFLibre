@@ -152,6 +152,9 @@ class _PasswordDialogState extends State<_PasswordDialog> {
                         icon: Icon(
                           _obscure ? LucideIcons.eye : LucideIcons.eyeOff,
                           size: 18,
+                          semanticLabel: _obscure
+                              ? s.passwordShow
+                              : s.passwordHide,
                         ),
                         onPressed: () => setState(() => _obscure = !_obscure),
                       ),

@@ -18,9 +18,9 @@ class ViewerToolbar extends StatelessWidget {
 
   final int currentPage;
   final int totalPages;
-  final VoidCallback onFitWidth;
-  final VoidCallback onActualSize;
-  final VoidCallback onFitHeight;
+  final VoidCallback? onFitWidth;
+  final VoidCallback? onActualSize;
+  final VoidCallback? onFitHeight;
   final VoidCallback onPrev;
   final VoidCallback onNext;
 
@@ -40,7 +40,11 @@ class ViewerToolbar extends StatelessWidget {
           // Page navigation
           IconButton(
             onPressed: onPrev,
-            icon: const Icon(LucideIcons.chevronLeft, size: 16),
+            icon: Icon(
+              LucideIcons.chevronLeft,
+              size: 16,
+              semanticLabel: s.prevPage,
+            ),
             color: c.foregroundSecondary,
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
@@ -57,7 +61,11 @@ class ViewerToolbar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onNext,
-            icon: const Icon(LucideIcons.chevronRight, size: 16),
+            icon: Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              semanticLabel: s.nextPage,
+            ),
             color: c.foregroundSecondary,
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
@@ -70,7 +78,11 @@ class ViewerToolbar extends StatelessWidget {
           // Fit width / Actual size / Fit height
           IconButton(
             onPressed: onFitWidth,
-            icon: const Icon(LucideIcons.moveHorizontal, size: 16),
+            icon: Icon(
+              LucideIcons.moveHorizontal,
+              size: 16,
+              semanticLabel: s.fitWidth,
+            ),
             color: c.accentPrimary,
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
@@ -79,7 +91,11 @@ class ViewerToolbar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onActualSize,
-            icon: const Icon(LucideIcons.maximize, size: 16),
+            icon: Icon(
+              LucideIcons.maximize,
+              size: 16,
+              semanticLabel: s.actualSize,
+            ),
             color: c.accentPrimary,
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
@@ -88,7 +104,11 @@ class ViewerToolbar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onFitHeight,
-            icon: const Icon(LucideIcons.moveVertical, size: 16),
+            icon: Icon(
+              LucideIcons.moveVertical,
+              size: 16,
+              semanticLabel: s.fitHeight,
+            ),
             color: c.accentPrimary,
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,

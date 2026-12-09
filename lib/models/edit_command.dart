@@ -1,4 +1,5 @@
 import '../l10n/strings.dart';
+import 'page_correction.dart';
 import '../providers/pdf_provider.dart';
 
 /// Abstract interface for edit operations (Undo/Redo pattern)
@@ -54,4 +55,21 @@ class ReorderPageCommand extends EditCommand {
   void undo(PdfProvider pdf) {
     pdf.applyReorder(newIndex, oldIndex);
   }
+}
+
+/// Manual and automatic corrections share a single reversible batch command.
+class CorrectPagesCommand extends EditCommand {
+  CorrectPagesCommand({
+    required Map<int, PageCorrection> before,
+    required Map<int, PageCorrection> after,
+  }) : before = Map.unmodifiable(before),
+       after = Map.unmodifiable(after);
+  final Map<int, PageCorrection> before;
+  final Map<int, PageCorrection> after;
+  @override
+  String get description => S.current.detailedRotation;
+  @override
+  void execute(PdfProvider pdf) => pdf.applyCorrections(after);
+  @override
+  void undo(PdfProvider pdf) => pdf.applyCorrections(before);
 }

@@ -228,6 +228,7 @@ class _OutputGrid extends StatelessWidget {
     final s = context.s;
     return ReorderableListView.builder(
       scrollDirection: Axis.horizontal,
+      itemExtent: 132,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       // Default handles render as floating affordances overlapping the canvas
       // header. Use the tile body itself as the drag start (via the wrapping

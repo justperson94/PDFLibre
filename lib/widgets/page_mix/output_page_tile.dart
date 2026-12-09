@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -58,6 +59,7 @@ class _OutputPageTileState extends State<OutputPageTile> {
   ui.Image? _thumbnail;
   bool _loading = false;
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   void initState() {
@@ -144,106 +146,137 @@ class _OutputPageTileState extends State<OutputPageTile> {
         widget.onRotateCcw != null ||
         widget.onRemove != null;
 
-    return Shortcuts(
-      shortcuts: <ShortcutActivator, Intent>{
-        const SingleActivator(LogicalKeyboardKey.arrowLeft, meta: true):
-            const _MoveLeftIntent(),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
-            const _MoveLeftIntent(),
-        const SingleActivator(LogicalKeyboardKey.arrowRight, meta: true):
-            const _MoveRightIntent(),
-        const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
-            const _MoveRightIntent(),
+    final s = context.s;
+    return Semantics(
+      container: true,
+      selected: widget.selected,
+      button: true,
+      customSemanticsActions: {
+        if (widget.onMoveLeft != null)
+          CustomSemanticsAction(label: s.moveEarlier): widget.onMoveLeft!,
+        if (widget.onMoveRight != null)
+          CustomSemanticsAction(label: s.moveLater): widget.onMoveRight!,
+        if (widget.onRotateCw != null)
+          CustomSemanticsAction(label: s.rotateClockwise): widget.onRotateCw!,
+        if (widget.onRotateCcw != null)
+          CustomSemanticsAction(label: s.rotateCounterClockwise):
+              widget.onRotateCcw!,
+        if (widget.onRemove != null)
+          CustomSemanticsAction(label: s.removeOutputPage): widget.onRemove!,
       },
-      child: Actions(
-        actions: <Type, Action<Intent>>{
-          _MoveLeftIntent: CallbackAction<_MoveLeftIntent>(
-            onInvoke: (_) {
-              widget.onMoveLeft?.call();
-              return null;
-            },
-          ),
-          _MoveRightIntent: CallbackAction<_MoveRightIntent>(
-            onInvoke: (_) {
-              widget.onMoveRight?.call();
-              return null;
-            },
-          ),
+      child: Shortcuts(
+        shortcuts: <ShortcutActivator, Intent>{
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, meta: true):
+              const _MoveLeftIntent(),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
+              const _MoveLeftIntent(),
+          const SingleActivator(LogicalKeyboardKey.arrowRight, meta: true):
+              const _MoveRightIntent(),
+          const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
+              const _MoveRightIntent(),
         },
-        child: Focus(
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            child: Builder(
-              builder: (context) => InkWell(
-                onTap: () {
-                  Focus.of(context).requestFocus();
-                  widget.onTap?.call();
-                },
-                borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-                child: Container(
-                  width: widget.width,
-                  height: widget.height,
-                  decoration: BoxDecoration(
-                    color: colors.surfacePrimary,
-                    borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-                    border: Border.all(color: borderColor, width: borderWidth),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: widget.width,
-                        height: widget.previewHeight,
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: Container(
-                                color: colors.surfaceSecondary,
-                                alignment: Alignment.center,
-                                child: preview,
-                              ),
-                            ),
-                            Positioned(
-                              top: 6,
-                              left: 6,
-                              child: _IndexBadge(
-                                index: widget.globalIndex,
-                                color: widget.sourceColor,
-                              ),
-                            ),
-                            if (hasActions && _hovered)
-                              Positioned(
-                                top: 4,
-                                right: 4,
-                                child: _HoverActions(
-                                  onRotateCcw: widget.onRotateCcw,
-                                  onRotateCw: widget.onRotateCw,
-                                  onRemove: widget.onRemove,
+        child: Actions(
+          actions: <Type, Action<Intent>>{
+            _MoveLeftIntent: CallbackAction<_MoveLeftIntent>(
+              onInvoke: (_) {
+                widget.onMoveLeft?.call();
+                return null;
+              },
+            ),
+            _MoveRightIntent: CallbackAction<_MoveRightIntent>(
+              onInvoke: (_) {
+                widget.onMoveRight?.call();
+                return null;
+              },
+            ),
+          },
+          child: Focus(
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            child: MouseRegion(
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() => _hovered = false),
+              child: Builder(
+                builder: (context) => InkWell(
+                  onTap: () {
+                    Focus.of(context).requestFocus();
+                    widget.onTap?.call();
+                  },
+                  borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+                  child: Container(
+                    width: widget.width,
+                    height: widget.height,
+                    decoration: BoxDecoration(
+                      color: colors.surfacePrimary,
+                      borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+                      border: Border.all(
+                        color: borderColor,
+                        width: borderWidth,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: widget.width,
+                          height: widget.previewHeight,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: Container(
+                                  color: colors.surfaceSecondary,
+                                  alignment: Alignment.center,
+                                  child: preview,
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppTheme.spacingXs),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.spacingXs,
-                        ),
-                        child: Text(
-                          widget.label,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: colors.foregroundSecondary,
+                              Positioned(
+                                top: 6,
+                                left: 6,
+                                child: _IndexBadge(
+                                  index: widget.globalIndex,
+                                  color: widget.sourceColor,
+                                ),
+                              ),
+                              if (hasActions &&
+                                  (_hovered ||
+                                      _focused ||
+                                      widget.selected ||
+                                      MediaQuery.accessibleNavigationOf(
+                                        context,
+                                      )))
+                                Positioned(
+                                  top: 4,
+                                  right: 4,
+                                  child: _HoverActions(
+                                    onRotateCcw: widget.onRotateCcw,
+                                    onRotateCw: widget.onRotateCw,
+                                    onRemove: widget.onRemove,
+                                    onMoveEarlier: widget.onMoveLeft,
+                                    onMoveLater: widget.onMoveRight,
+                                  ),
+                                ),
+                            ],
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
+                        const SizedBox(height: AppTheme.spacingXs),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTheme.spacingXs,
+                          ),
+                          child: Text(
+                            widget.label,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: colors.foregroundSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -264,11 +297,19 @@ class _MoveRightIntent extends Intent {
 }
 
 class _HoverActions extends StatelessWidget {
-  const _HoverActions({this.onRotateCcw, this.onRotateCw, this.onRemove});
+  const _HoverActions({
+    this.onRotateCcw,
+    this.onRotateCw,
+    this.onRemove,
+    this.onMoveEarlier,
+    this.onMoveLater,
+  });
 
   final VoidCallback? onRotateCcw;
   final VoidCallback? onRotateCw;
   final VoidCallback? onRemove;
+  final VoidCallback? onMoveEarlier;
+  final VoidCallback? onMoveLater;
 
   @override
   Widget build(BuildContext context) {
@@ -282,6 +323,18 @@ class _HoverActions extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (onMoveEarlier != null)
+            _HoverIconButton(
+              icon: LucideIcons.chevronLeft,
+              onPressed: onMoveEarlier!,
+              tooltip: s.moveEarlier,
+            ),
+          if (onMoveLater != null)
+            _HoverIconButton(
+              icon: LucideIcons.chevronRight,
+              onPressed: onMoveLater!,
+              tooltip: s.moveLater,
+            ),
           if (onRotateCcw != null)
             _HoverIconButton(
               icon: LucideIcons.rotateCcw,
@@ -326,7 +379,12 @@ class _HoverIconButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.roundedSm),
         child: Padding(
           padding: const EdgeInsets.all(4),
-          child: Icon(icon, size: 14, color: Colors.white),
+          child: Icon(
+            icon,
+            size: 14,
+            color: Colors.white,
+            semanticLabel: tooltip,
+          ),
         ),
       ),
     );
@@ -348,10 +406,10 @@ class _IndexBadge extends StatelessWidget {
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       child: Text(
         '$index',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: Colors.white,
+          color: AppColors.onColor(color),
         ),
       ),
     );

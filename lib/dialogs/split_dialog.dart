@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../providers/pdf_provider.dart';
 import '../services/pdf_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common/choice_control.dart';
 
 /// PDF split result
 class SplitResult {
@@ -143,22 +144,27 @@ class _SplitDialogState extends State<_SplitDialog> {
   Widget _buildHeader() {
     final s = context.s;
     return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingXl),
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacingXl,
+        vertical: AppTheme.spacingSm,
+      ),
       child: Row(
         children: [
-          Text(
-            s.splitTitle,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: context.colors.foregroundPrimary,
+          Expanded(
+            child: Text(
+              s.splitTitle,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: context.colors.foregroundPrimary,
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: AppTheme.spacingSm),
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(LucideIcons.x, size: 20),
+            icon: Icon(LucideIcons.x, size: 20, semanticLabel: s.close),
             color: context.colors.foregroundSecondary,
             tooltip: s.close,
           ),
@@ -174,7 +180,9 @@ class _SplitDialogState extends State<_SplitDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: AppTheme.spacingXl,
+          runSpacing: AppTheme.spacingXs,
           children: [
             Text(
               s.pageSelection,
@@ -184,7 +192,6 @@ class _SplitDialogState extends State<_SplitDialog> {
                 color: context.colors.foregroundPrimary,
               ),
             ),
-            const Spacer(),
             Text(
               s.totalPages(pdf.pageCount),
               style: TextStyle(
@@ -195,12 +202,14 @@ class _SplitDialogState extends State<_SplitDialog> {
           ],
         ),
         const SizedBox(height: AppTheme.spacingSm),
-        Row(
+        Wrap(
+          runSpacing: AppTheme.spacingSm,
           children: List.generate(3, (i) {
             final selected = _pageSelection == i;
             return Padding(
               padding: const EdgeInsets.only(right: AppTheme.spacingSm),
-              child: GestureDetector(
+              child: ChoiceControl(
+                selected: selected,
                 onTap: () {
                   setState(() => _pageSelection = i);
                   if (i < 2) _updateRangeText();
@@ -396,12 +405,14 @@ class _SplitDialogState extends State<_SplitDialog> {
                     color: context.colors.foregroundSecondary,
                   ),
                   const SizedBox(width: AppTheme.spacingSm),
-                  Text(
-                    outputName,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: context.colors.foregroundPrimary,
+                  Expanded(
+                    child: Text(
+                      outputName,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: context.colors.foregroundPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -415,11 +426,13 @@ class _SplitDialogState extends State<_SplitDialog> {
                     color: context.colors.foregroundMuted,
                   ),
                   const SizedBox(width: AppTheme.spacingXs),
-                  Text(
-                    s.originalUnchanged,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.colors.foregroundMuted,
+                  Expanded(
+                    child: Text(
+                      s.originalUnchanged,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.colors.foregroundMuted,
+                      ),
                     ),
                   ),
                 ],

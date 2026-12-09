@@ -6,6 +6,9 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../l10n/strings.dart';
 import '../services/file_service.dart';
+import '../models/page_correction.dart';
+import '../services/pdf_edit_service.dart';
+import '../services/pdf_deskew_transform.dart';
 import '../utils/pdf_open_helper.dart';
 
 /// Provider for managing PDF document state
@@ -25,6 +28,7 @@ class PdfProvider extends ChangeNotifier {
 
   /// Rotation angle per page (original page index -> 0, 90, 180, 270)
   final Map<int, int> _rotations = {};
+  final Map<int, PageCorrection> _corrections = {};
 
   /// Page display order (display index -> original page index)
   List<int> _pageOrder = [];
@@ -36,10 +40,14 @@ class PdfProvider extends ChangeNotifier {
   String? _password;
 
   Timer? _encodeTimer;
+  bool _rebuilding = false;
+  bool _rebuildRequested = false;
+  bool _disposed = false;
 
   // === Getters ===
   PdfDocument? get document => _document;
   Uint8List? get pdfBytes => _pdfBytes;
+  Uint8List? get originalPdfBytes => _originalPdfBytes;
   int get version => _version;
   int get viewerVersion => _viewerVersion;
   bool get hasDocument => _document != null;
@@ -52,6 +60,42 @@ class PdfProvider extends ChangeNotifier {
   String get fileSize => _fileSize;
   String get originalFilePath => _originalFilePath;
   Map<int, int> get rotations => Map.unmodifiable(_rotations);
+  Map<int, PageCorrection> get corrections => Map.unmodifiable(_corrections);
+  PageCorrection getPageCorrection(int displayIndex) =>
+      _corrections[getOriginalPageIndex(displayIndex)] ??
+      const PageCorrection(0);
+
+  PdfEditInput snapshot() {
+    if (_originalPdfBytes == null) throw StateError('No document');
+    return PdfEditInput(
+      bytes: _originalPdfBytes!,
+      sourcePath: _originalFilePath,
+      pageOrder: _pageOrder,
+      rotations: _rotations,
+      corrections: _corrections,
+      password: _password,
+    );
+  }
+
+  /// Replace the full original-index correction map as one history operation.
+  void applyCorrections(Map<int, PageCorrection> values) {
+    if (_document == null) return;
+    for (final e in values.entries) {
+      if (e.key < 0 ||
+          e.key >= pageCount ||
+          !e.value.degrees.isFinite ||
+          e.value.degrees.abs() > 180) {
+        throw ArgumentError('Invalid correction');
+      }
+    }
+    _corrections
+      ..clear()
+      ..addAll(values);
+    _version++;
+    notifyListeners();
+    _scheduleRebuild();
+  }
+
   List<int> get pageOrder => List.unmodifiable(_pageOrder);
 
   /// True when the currently-loaded document required (and was unlocked
@@ -89,16 +133,12 @@ class PdfProvider extends ChangeNotifier {
     String filePath, {
     PdfPasswordProvider? passwordProvider,
   }) async {
+    if (_disposed) return false;
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      _encodeTimer?.cancel();
-      _document?.dispose();
-      _document = null;
-      _password = null;
-
       final file = File(filePath);
       if (!file.existsSync()) {
         throw FileSystemException(S.current.fileNotFound, filePath);
@@ -106,6 +146,7 @@ class PdfProvider extends ChangeNotifier {
 
       // Read file as bytes and pass directly to pdfium (bypasses macOS sandbox)
       final bytes = await file.readAsBytes();
+      if (_disposed) return false;
 
       // Wrap the caller's PasswordProvider so we can capture the password
       // that successfully unlocked the document. pdfrx invokes the provider
@@ -120,11 +161,21 @@ class PdfProvider extends ChangeNotifier {
           return value;
         };
       }
-      _document = await PdfDocument.openData(
+      final document = await PdfDocument.openData(
         bytes,
         sourceName: filePath,
         passwordProvider: captureProvider,
       );
+      if (_disposed) {
+        await document.dispose();
+        return false;
+      }
+      // Commit only after opening succeeds. A failed/cancelled replacement
+      // must retain the current document, edits and the screen's context.
+      _encodeTimer?.cancel();
+      final previousDocument = _document;
+      final previousPath = _originalFilePath;
+      _document = document;
       _password = candidatePassword;
       _originalPdfBytes = bytes;
       _pdfBytes = bytes;
@@ -135,20 +186,17 @@ class PdfProvider extends ChangeNotifier {
       _fileSize = FileService.formatFileSize(bytes.length);
       _currentPage = 1;
       _rotations.clear();
+      _corrections.clear();
       _pageOrder = List.generate(_document!.pages.length, (i) => i);
+      previousDocument?.dispose();
+      if (previousPath.isNotEmpty && previousPath != filePath) {
+        PdfPasswordCache.remove(previousPath);
+      }
       _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
-      _document = null;
-      _pdfBytes = null;
-      _originalPdfBytes = null;
-      _password = null;
-      _originalFilePath = '';
-      _fileName = '';
-      _fileSize = '';
-      _rotations.clear();
-      _pageOrder = [];
+      if (_disposed) return false;
       _isLoading = false;
       _error = e.toString();
       notifyListeners();
@@ -228,10 +276,29 @@ class PdfProvider extends ChangeNotifier {
 
   /// Debounced viewer bytes rebuild
   Future<void> _rebuildViewerBytes() async {
-    if (_document == null || _originalPdfBytes == null) return;
+    if (_disposed || _document == null || _originalPdfBytes == null) return;
+    if (_rebuilding) {
+      _rebuildRequested = true;
+      return;
+    }
+    _rebuilding = true;
+    try {
+      do {
+        _rebuildRequested = false;
+        await _rebuildCurrentVersion();
+      } while (_rebuildRequested && !_disposed);
+    } finally {
+      _rebuilding = false;
+    }
+  }
+
+  bool _isCurrentRebuild(int version) => !_disposed && _version == version;
+
+  Future<void> _rebuildCurrentVersion() async {
+    if (_disposed || _document == null || _originalPdfBytes == null) return;
     final versionAtStart = _version;
 
-    if (_rotations.isEmpty && _isDefaultOrder) {
+    if (_rotations.isEmpty && _corrections.isEmpty && _isDefaultOrder) {
       if (!identical(_pdfBytes, _originalPdfBytes)) {
         _pdfBytes = _originalPdfBytes;
         _viewerVersion++;
@@ -242,19 +309,25 @@ class PdfProvider extends ChangeNotifier {
 
     PdfDocument? sourceDoc;
     PdfDocument? targetDoc;
+    final originalBytes = _originalPdfBytes!;
+    final order = List<int>.of(_pageOrder);
+    final rotations = Map<int, int>.of(_rotations);
+    final corrections = Map<int, PageCorrection>.of(_corrections);
+    final cachedPassword = _password;
     try {
-      final cachedPassword = _password;
       sourceDoc = await PdfDocument.openData(
-        _originalPdfBytes!,
+        originalBytes,
         sourceName: 'temp_source',
         passwordProvider: cachedPassword == null ? null : () => cachedPassword,
       );
+      if (!_isCurrentRebuild(versionAtStart)) return;
       targetDoc = await PdfDocument.createNew(sourceName: 'temp_target');
+      if (!_isCurrentRebuild(versionAtStart)) return;
 
       final newPages = <PdfPage>[];
-      for (final origIdx in _pageOrder) {
+      for (final origIdx in order) {
         var page = sourceDoc.pages[origIdx];
-        final turns = ((_rotations[origIdx] ?? 0) % 360) ~/ 90;
+        final turns = ((rotations[origIdx] ?? 0) % 360) ~/ 90;
         for (var t = 0; t < turns; t++) {
           page = page.rotatedCW90();
         }
@@ -262,9 +335,22 @@ class PdfProvider extends ChangeNotifier {
       }
       targetDoc.pages = newPages;
       await targetDoc.assemble();
+      if (!_isCurrentRebuild(versionAtStart)) return;
+      if (corrections.isNotEmpty) {
+        await targetDoc.reloadPages(
+          pageNumbersToReload: List.generate(
+            targetDoc.pages.length,
+            (i) => i + 1,
+          ),
+        );
+        await PdfPageTransform.apply(targetDoc, {
+          for (final e in order.indexed)
+            if (corrections.containsKey(e.$2)) e.$1: corrections[e.$2]!,
+        });
+      }
       final bytes = await targetDoc.encodePdf();
 
-      if (_version != versionAtStart) return;
+      if (!_isCurrentRebuild(versionAtStart)) return;
 
       _pdfBytes = bytes;
       _viewerVersion++;
@@ -272,16 +358,22 @@ class PdfProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('[PDFLibre] Rebuild viewer bytes failed: $e');
     } finally {
-      // assemble()/encodePdf()가 던져도 네이티브 문서 핸들이 누수되지 않게
-      // 성공/실패 공통 경로에서 해제한다.
-      targetDoc?.dispose();
-      sourceDoc?.dispose();
+      // 새 작업을 시작하기 전에 네이티브 문서의 비동기 해제를 기다린다.
+      // 한 문서의 해제가 실패해도 다른 문서는 반드시 해제한다.
+      for (final document in [targetDoc, sourceDoc]) {
+        try {
+          await document?.dispose();
+        } catch (e) {
+          debugPrint('[PDFLibre] Rebuild document cleanup failed: $e');
+        }
+      }
     }
   }
 
   /// Close document
   void closeDocument() {
     _encodeTimer?.cancel();
+    _rebuildRequested = false;
     // 진행 중인 _rebuildViewerBytes가 있다면 버전 가드에 걸려 결과를 버리게
     // 한다 — 닫힌 문서의 바이트가 _pdfBytes로 되살아나는 것을 방지.
     _version++;
@@ -300,6 +392,7 @@ class PdfProvider extends ChangeNotifier {
     _fileSize = '';
     _currentPage = 1;
     _rotations.clear();
+    _corrections.clear();
     _pageOrder = [];
     _error = null;
     notifyListeners();
@@ -326,8 +419,15 @@ class PdfProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _version++;
+    _rebuildRequested = false;
     _encodeTimer?.cancel();
     _document?.dispose();
+    _document = null;
+    _pdfBytes = null;
+    _originalPdfBytes = null;
+    _password = null;
     super.dispose();
   }
 }

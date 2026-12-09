@@ -30,9 +30,91 @@ class S {
 
   String get cancel => _ko ? '취소' : 'Cancel';
   String get close => _ko ? '닫기' : 'Close';
+  String get detailedRotation => _ko ? '상세 회전' : 'Fine rotation';
+  String get rotationAngle => _ko ? '회전 각도' : 'Rotation angle';
+  String get rotationReset => _ko ? '초기화' : 'Reset';
+  String get rotationApply => _ko ? '적용' : 'Apply';
+  String get rotationOptions => _ko ? '더보기' : 'More options';
+  String get rotationScope => _ko ? '적용 범위' : 'Apply to';
+  String get rotationGrid => _ko ? '격자 표시' : 'Show grid';
+  String get rotationDrag =>
+      _ko ? '손잡이를 드래그하여 회전' : 'Drag the handle to rotate';
+  String get rotationHandle => _ko ? '회전 손잡이' : 'Rotation handle';
+  String get rotationKeepAll => _ko ? '내용 잘림 방지' : 'Prevent clipping';
+  String get rotationMargins =>
+      _ko ? '필요한 만큼 흰 여백을 추가합니다.' : 'Adds white space to retain the full page.';
+  String get rotationCompare => _ko ? '원본 보기' : 'Show original';
+  String get rotationCorrected => _ko ? '보정 보기' : 'Show correction';
+  String rotationApplied(int count) =>
+      _ko ? '$count개 페이지에 적용됨' : 'Applied to $count pages';
   String get confirm => _ko ? '확인' : 'OK';
   String get save => _ko ? '저장' : 'Save';
   String get delete => _ko ? '삭제' : 'Delete';
+  String get reorder => _ko ? '순서 변경' : 'Change order';
+  String get moveEarlier => _ko ? '앞으로 이동' : 'Move earlier';
+  String get moveLater => _ko ? '뒤로 이동' : 'Move later';
+  String pageInOutput(int count) =>
+      _ko ? '출력에 $count개 포함' : '$count copies in output';
+
+  String get pdfToImagesLabel => _ko ? 'PDF → 이미지' : 'PDF → Images';
+  String get imageToPdf => _ko ? '이미지 → PDF' : 'Images → PDF';
+  String get addImages => _ko ? '이미지 추가' : 'Add images';
+  String get images => _ko ? '이미지' : 'Images';
+  String get imageListEmpty =>
+      _ko ? '추가한 이미지가 여기에 표시됩니다.' : 'Added images appear here.';
+  String get dropImages => _ko ? '이미지를 여기에 놓으세요' : 'Drop images here';
+  String get pageSetup => _ko ? '페이지 설정' : 'Page setup';
+  String get paper => _ko ? '용지' : 'Paper';
+  String get orientation => _ko ? '방향' : 'Orientation';
+  String get automatic => _ko ? '자동' : 'Auto';
+  String get portrait => _ko ? '세로' : 'Portrait';
+  String get landscape => _ko ? '가로' : 'Landscape';
+  String get marginMm => _ko ? '여백 (mm)' : 'Margin (mm)';
+  String marginError(int max) =>
+      _ko ? '0 이상 $max 미만으로 입력하세요.' : 'Enter a value from 0 to less than $max.';
+  String get fitWithoutCropping => _ko ? '잘림 없이 맞춤' : 'Fit without cropping';
+  String get fitExplanation => _ko
+      ? '이미지 비율을 유지해 여백 안에 맞춥니다.'
+      : 'Keeps the image proportions within the margins.';
+  String get saveAsPdf => _ko ? 'PDF로 저장' : 'Save as PDF';
+  String get imageLoadFailed => _ko
+      ? '이미지를 열 수 없습니다. JPG·PNG 파일을 확인하세요.'
+      : 'Cannot open images. Check the JPG or PNG files.';
+  String get supportedFiles =>
+      _ko ? 'PDF 또는 JPG·PNG 이미지를 놓으세요.' : 'Drop PDF or JPG/PNG images.';
+  String get mixedFiles =>
+      _ko ? 'PDF와 이미지는 각각 따로 놓으세요.' : 'Drop PDFs and images separately.';
+  String get sourceOverwriteBlocked =>
+      _ko ? '원본과 다른 이름으로 저장하세요.' : 'Choose a different name from the original.';
+  String get working => _ko ? '처리 중…' : 'Processing…';
+  String get compression => _ko ? '압축' : 'Compress';
+  String get compressPdf => _ko ? 'PDF 압축' : 'Compress PDF';
+  String get lossless => _ko ? '화질 유지' : 'Keep quality';
+  String get imageQuality => _ko ? '이미지 품질 조절' : 'Adjust image quality';
+  String get losslessDescription => _ko
+      ? '이미지 화질을 그대로 유지합니다. 파일에 따라 줄어드는 용량이 다릅니다.'
+      : 'Keeps image quality unchanged. Size reduction depends on the file.';
+  String get qualityDescription => _ko
+      ? '낮은 값일수록 이미지 화질이 낮아집니다. 이미지가 없는 PDF에는 효과가 없을 수 있습니다.'
+      : 'Lower values reduce image quality. PDFs without images may not shrink.';
+  String get compressAction => _ko ? '압축하기' : 'Compress';
+  String get compressionRunning => _ko ? '압축 중…' : 'Compressing…';
+  String get compressionFailed => _ko
+      ? '압축하지 못했습니다. 파일과 qpdf 설치 상태를 확인하세요.'
+      : 'Compression failed. Check the PDF and qpdf installation.';
+  String get qualityUnsupported => _ko
+      ? '이미지 품질 조절에는 qpdf 12.1 이상이 필요합니다.'
+      : 'Image quality adjustment requires qpdf 12.1 or later.';
+  String get original => _ko ? '원본' : 'Original';
+  String get compressedResult => _ko ? '압축 결과' : 'Compressed';
+  String get changeSettings => _ko ? '설정 변경' : 'Change settings';
+  String get noReduction =>
+      _ko ? '용량이 줄어들지 않았습니다.' : 'The file did not get smaller.';
+  String reduction(String percent) =>
+      _ko ? '$percent% 감소' : '$percent% smaller';
+  String get previewUnavailable =>
+      _ko ? '미리보기를 표시할 수 없습니다.' : 'Preview unavailable.';
+  String get previousPage => _ko ? '이전 페이지' : 'Previous page';
 
   // ── File operations ─────────────────────────────────────────
 
@@ -60,9 +142,8 @@ class S {
   // ── Empty state ─────────────────────────────────────────────
 
   String get openPdfButton => _ko ? 'PDF 파일 열기' : 'Open PDF file';
-  String get multiFileMergeHint => _ko
-      ? '여러 파일을 드래그하면 병합 화면으로 이동합니다'
-      : 'Drop multiple files to open the merge screen';
+  String get multiFileMergeHint =>
+      _ko ? 'PDF 여러 개를 놓으면 병합합니다.' : 'Drop multiple PDFs to merge.';
   String get selectFilePrompt => _ko ? '파일을 선택해주세요' : 'Please select a file';
   String get recentFiles => _ko ? '최근 파일' : 'Recent files';
 
@@ -75,9 +156,8 @@ class S {
 
   // ── Empty state drop zone (drag feedback) ───────────────────
 
-  String get dropHere => _ko ? 'PDF 파일을 여기에 놓으세요' : 'Drop PDF files here';
-  String get dropDescription =>
-      _ko ? 'PDF 파일을 드래그하여 열거나 병합할 수 있습니다' : 'Drag PDF files to open or merge';
+  String get dropHere => _ko ? 'PDF·이미지를 여기에 놓으세요' : 'Drop PDFs or images here';
+  String get dropDescription => 'PDF · JPG · PNG';
   String get supportedFormat => _ko ? '지원 형식: .pdf' : 'Supported format: .pdf';
 
   // ── Toolbar ─────────────────────────────────────────────────
@@ -91,6 +171,17 @@ class S {
       _ko ? '실행 취소 ($prefix+Z)' : 'Undo ($prefix+Z)';
   String redoTooltip(String prefix) =>
       _ko ? '다시 실행 ($prefix+Shift+Z)' : 'Redo ($prefix+Shift+Z)';
+  String get rotationAuto => _ko ? '자동 맞춤' : 'Auto align';
+  String get rotationDragHint =>
+      _ko ? '손잡이를 드래그하여 기울기를 조절하세요.' : 'Drag the handle to adjust the angle.';
+  String get rotationAutoFailed => _ko
+      ? '자동 맞춤을 완료하지 못했습니다. 다시 시도해주세요.'
+      : 'Auto alignment failed. Please try again.';
+  String get rotationUncertain =>
+      _ko ? '감지 어려움 · 직접 조절 가능' : 'Uncertain · adjust manually';
+  String rotationAutoSummary(int selected, int aligned, int uncertain) => _ko
+      ? '$selected개 선택 · $aligned개 수평 · $uncertain개 확인 필요'
+      : '$selected selected · $aligned aligned · $uncertain need review';
   String get rotateLeft => _ko ? '왼쪽으로 회전' : 'Rotate left';
   String get rotateRight => _ko ? '오른쪽으로 회전' : 'Rotate right';
   String get splitLabel => _ko ? '분할' : 'Split';
@@ -259,7 +350,8 @@ class S {
       _ko ? '$count개 페이지를 병합했습니다' : 'Merged $count pages';
   String get mergeError =>
       _ko ? '병합 중 오류가 발생했습니다' : 'An error occurred during merge';
-  String get dropFilesHere => _ko ? 'PDF 파일을 여기에 놓으세요' : 'Drop PDF files here';
+  String get dropFilesHere =>
+      _ko ? 'PDF·이미지를 여기에 놓으세요' : 'Drop PDFs or images here';
   String get addFilesPrompt =>
       _ko ? '병합할 PDF 파일을 추가해주세요' : 'Add PDF files to merge';
   String get addFilesHint => _ko

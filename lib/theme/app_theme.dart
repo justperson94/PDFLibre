@@ -33,38 +33,44 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color sidebarBg;
   final Color danger;
 
+  /// Text/icon color on a filled primary control in the current theme.
+  Color get onAccent => surfacePrimary;
+
+  /// Choose a legible label for any source-color badge.
+  static Color onColor(Color background) =>
+      background.computeLuminance() > 0.179 ? Colors.black : Colors.white;
+
   // ── Light palette ──────────────────────────────────────────────
   static const light = AppColors(
-    accentPrimary: Color(0xFFEE6B5B),
-    accentHover: Color(0xFFD95A4A),
+    accentPrimary: Color(0xFFB14436),
+    accentHover: Color(0xFF9C392E),
     surfacePrimary: Color(0xFFFFFFFF),
     surfaceSecondary: Color(0xFFFAF9F8),
     surfaceTertiary: Color(0xFFF0EDEB),
     foregroundPrimary: Color(0xFF2D2D2D),
     foregroundSecondary: Color(0xFF5A5A5A),
-    foregroundMuted: Color(0xFF8A8A8A),
+    foregroundMuted: Color(0xFF6A6A6A),
     borderSubtle: Color(0xFFE5E2DF),
     toolbarBg: Color(0xFFFCFBFA),
     sidebarBg: Color(0xFFF5F3F1),
-    danger: Color(0xFFD94040),
+    danger: Color(0xFFBD3030),
   );
 
   // ── Dark palette ───────────────────────────────────────────────
   static const dark = AppColors(
-    accentPrimary: Color(0xFFEE6B5B),
+    accentPrimary: Color(0xFFF07D6F),
     accentHover: Color(0xFFF07D6F),
     surfacePrimary: Color(0xFF1A1A1A),
     surfaceSecondary: Color(0xFF222222),
     surfaceTertiary: Color(0xFF2E2E2E),
     foregroundPrimary: Color(0xFFE8E8E8),
     foregroundSecondary: Color(0xFFA0A0A0),
-    // 8A: surfacePrimary(#1A1A1A) 위에서 대비 ≈5.0:1 (WCAG AA 충족).
-    // 기존 6A는 3.2:1로 11px 힌트 텍스트가 AA 미달이었다.
-    foregroundMuted: Color(0xFF8A8A8A),
+    // Keeps small secondary labels legible even on surfaceTertiary.
+    foregroundMuted: Color(0xFF9A9A9A),
     borderSubtle: Color(0xFF3A3A3A),
     toolbarBg: Color(0xFF1E1E1E),
     sidebarBg: Color(0xFF242424),
-    danger: Color(0xFFE05050),
+    danger: Color(0xFFF07A7A),
   );
 
   @override

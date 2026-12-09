@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -9,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../dialogs/convert_dialog.dart';
+import '../dialogs/compression_dialog.dart';
 import '../dialogs/error_dialog.dart';
 import '../dialogs/password_manage_dialog.dart';
 import '../dialogs/progress_dialog.dart';
@@ -21,6 +20,8 @@ import '../providers/pdf_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/file_service.dart';
 import '../services/pdf_service.dart';
+import '../services/pdf_edit_service.dart';
+import '../widgets/viewer/rotation_workspace.dart';
 import '../services/qpdf_service.dart';
 import '../services/recent_files_service.dart';
 import '../theme/app_theme.dart';
@@ -36,7 +37,18 @@ import 'merge_screen.dart';
 
 /// Main screen — displayed when a PDF is open
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  const MainScreen({
+    super.key,
+    this.onDetailedRotation,
+    this.viewerBuilder,
+    this.allowFileOutput = true,
+    this.initialDetailedRotation = false,
+  });
+
+  final VoidCallback? onDetailedRotation;
+  final Widget Function(BuildContext context, Widget viewer)? viewerBuilder;
+  final bool allowFileOutput;
+  final bool initialDetailedRotation;
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -45,10 +57,12 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   final _viewerController = PdfViewerController();
   double _displayZoom = 100;
+  late bool _editingRotation;
 
   @override
   void initState() {
     super.initState();
+    _editingRotation = widget.initialDetailedRotation;
     _viewerController.addListener(_onViewerZoomChanged);
   }
 
@@ -67,6 +81,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _openFile() async {
+    if (_editingRotation) return;
     final s = S.of(context);
     final path = await FileService.pickPdfFile(dialogTitle: s.pickPdfFile);
     if (path == null || !mounted) return;
@@ -88,10 +103,13 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _onSave() async {
+    if (_editingRotation) return;
+    if (!widget.allowFileOutput) return;
     final s = S.of(context);
     final pdf = context.read<PdfProvider>();
     if (pdf.pdfBytes == null) return;
 
+    final input = pdf.snapshot();
     final settings = context.read<SettingsProvider>();
     final baseName = _stripPdfExtension(pdf.fileName);
     final defaultName = SettingsProvider.applyFilenameRule(
@@ -109,7 +127,7 @@ class _MainScreenState extends State<MainScreen> {
     if (path == null || !mounted) return;
 
     try {
-      await File(path).writeAsBytes(pdf.pdfBytes!);
+      await PdfEditService.save(input, path);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -125,6 +143,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _rotateCurrentPage({required bool clockwise}) {
+    if (_editingRotation) return;
     final pdf = context.read<PdfProvider>();
     if (pdf.document == null) return;
     final originalIndex = pdf.getOriginalPageIndex(pdf.currentPage - 1);
@@ -135,6 +154,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _confirmClose() async {
+    if (_editingRotation) return;
     final s = S.of(context);
     final hasChanges = context.read<HistoryProvider>().canUndo;
     if (hasChanges) {
@@ -165,6 +185,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _undo() {
+    if (_editingRotation) return;
     final history = context.read<HistoryProvider>();
     if (history.canUndo) {
       history.undo(context.read<PdfProvider>());
@@ -172,6 +193,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _redo() {
+    if (_editingRotation) return;
     final history = context.read<HistoryProvider>();
     if (history.canRedo) {
       history.redo(context.read<PdfProvider>());
@@ -179,6 +201,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _openSettings() {
+    if (_editingRotation) return;
     showSettingsDialog(context);
   }
 
@@ -231,9 +254,14 @@ class _MainScreenState extends State<MainScreen> {
   ) async {
     final s = S.of(context);
     final defaultName = '${_stripPdfExt(p.basename(inputPath))}-protected.pdf';
+    final settings = context.read<SettingsProvider>();
     final outputPath = await FileService.pickSaveFile(
       defaultName: defaultName,
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.passwordSaveAs,
     );
     if (outputPath == null || !mounted) return;
@@ -263,9 +291,14 @@ class _MainScreenState extends State<MainScreen> {
     final s = S.of(context);
     final defaultName =
         '${_stripPdfExt(p.basename(inputPath))}-unprotected.pdf';
+    final settings = context.read<SettingsProvider>();
     final outputPath = await FileService.pickSaveFile(
       defaultName: defaultName,
       extension: 'pdf',
+      initialDirectoryOverride:
+          settings.saveMode == SaveLocationMode.fixedFolder
+          ? settings.saveFolder
+          : null,
       dialogTitle: s.passwordSaveAsRemoved,
     );
     if (outputPath == null || !mounted) return;
@@ -302,27 +335,34 @@ class _MainScreenState extends State<MainScreen> {
     final pdf = context.read<PdfProvider>();
     if (pdf.document == null) return;
 
+    final input = pdf.snapshot();
     final settings = context.read<SettingsProvider>();
     final baseName = _stripPdfExtension(pdf.fileName);
     final success = await runWithProgressDialog(
       context: context,
       title: s.convertingImages,
-      task: (onProgress, cancelToken) => PdfService.convertPagesToImages(
-        document: pdf.document!,
-        pageIndices: result.pageIndices,
-        rotations: pdf.rotations,
-        outputDir: result.outputDir,
-        format: result.format,
-        dpi: result.dpi.toDouble(),
-        quality: result.quality,
-        fileNameBuilder: (pageNumber) => SettingsProvider.applyFilenameRule(
-          settings.filenameRuleConvert,
-          originalBase: baseName,
-          pageNumber: pageNumber,
-        ),
-        onProgress: onProgress,
-        cancelToken: cancelToken,
-      ),
+      task: (onProgress, cancelToken) async {
+        final document = await PdfEditService.open(input);
+        try {
+          await PdfService.convertPagesToImages(
+            document: document,
+            pageIndices: result.pageIndices,
+            outputDir: result.outputDir,
+            format: result.format,
+            dpi: result.dpi.toDouble(),
+            quality: result.quality,
+            fileNameBuilder: (pageNumber) => SettingsProvider.applyFilenameRule(
+              settings.filenameRuleConvert,
+              originalBase: baseName,
+              pageNumber: pageNumber,
+            ),
+            onProgress: onProgress,
+            cancelToken: cancelToken,
+          );
+        } finally {
+          await document.dispose();
+        }
+      },
     );
 
     if (!mounted) return;
@@ -341,6 +381,7 @@ class _MainScreenState extends State<MainScreen> {
     final pdf = context.read<PdfProvider>();
     if (pdf.document == null) return;
 
+    final input = pdf.snapshot();
     final settings = context.read<SettingsProvider>();
     final baseName = _stripPdfExtension(pdf.fileName);
     final fixedDir = settings.saveMode == SaveLocationMode.fixedFolder
@@ -348,28 +389,32 @@ class _MainScreenState extends State<MainScreen> {
         : null;
 
     if (result.splitIndividual) {
-      final dir = await FileService.pickSaveDirectory();
+      final dir = await FileService.pickSaveDirectory(
+        initialDirectoryOverride: fixedDir,
+      );
       if (dir == null || !mounted) return;
 
       final success = await runWithProgressDialog(
         context: context,
         title: s.splittingPdf,
         task: (onProgress, cancelToken) async {
-          for (var i = 0; i < result.pageIndices.length; i++) {
-            if (cancelToken.isCancelled) return;
-            onProgress(i + 1, result.pageIndices.length);
-            final pageNum = result.pageIndices[i] + 1;
-            final fileName = SettingsProvider.applyFilenameRule(
-              settings.filenameRuleSplit,
-              originalBase: baseName,
-              pageNumber: pageNum,
-            );
-            await PdfService.splitToFile(
-              source: pdf.document!,
-              pageIndices: [result.pageIndices[i]],
-              rotations: pdf.rotations,
-              outputPath: uniqueOutputPath('$dir/$fileName.pdf'),
-            );
+          final document = await PdfEditService.open(input);
+          try {
+            for (var i = 0; i < result.pageIndices.length; i++) {
+              if (cancelToken.isCancelled) return;
+              onProgress(i + 1, result.pageIndices.length);
+              final pageNum = result.pageIndices[i] + 1;
+              final fileName = SettingsProvider.applyFilenameRule(
+                settings.filenameRuleSplit,
+                originalBase: baseName,
+                pageNumber: pageNum,
+              );
+              await PdfEditService.savePages(document, input, [
+                result.pageIndices[i],
+              ], uniqueOutputPath('$dir/$fileName.pdf'));
+            }
+          } finally {
+            await document.dispose();
           }
         },
       );
@@ -401,11 +446,10 @@ class _MainScreenState extends State<MainScreen> {
         title: s.splittingPdf,
         task: (onProgress, cancelToken) async {
           onProgress(0, 1);
-          await PdfService.splitToFile(
-            source: pdf.document!,
-            pageIndices: result.pageIndices,
-            rotations: pdf.rotations,
-            outputPath: path,
+          await PdfEditService.save(
+            input,
+            path,
+            displayPages: result.pageIndices,
           );
           onProgress(1, 1);
         },
@@ -535,35 +579,55 @@ class _MainScreenState extends State<MainScreen> {
                 body: Column(
                   children: [
                     // Top toolbar (48px)
-                    TopToolbar(
-                      onOpenFile: _openFile,
-                      onClose: _confirmClose,
-                      onSave: _onSave,
-                      onRotateCcw: () => _rotateCurrentPage(clockwise: false),
-                      onRotateCw: () => _rotateCurrentPage(clockwise: true),
-                      onUndo: _undo,
-                      onRedo: _redo,
-                      canUndo: context.watch<HistoryProvider>().canUndo,
-                      canRedo: context.watch<HistoryProvider>().canRedo,
-                      onSplit: _onSplit,
-                      onMerge: () {
-                        final currentPath = context
-                            .read<PdfProvider>()
-                            .originalFilePath;
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => MergeScreen(
-                              initialPaths: currentPath.isNotEmpty
-                                  ? [currentPath]
-                                  : null,
-                            ),
+                    IgnorePointer(
+                      ignoring: _editingRotation,
+                      child: ExcludeFocus(
+                        excluding: _editingRotation,
+                        child: Opacity(
+                          opacity: _editingRotation ? .45 : 1,
+                          child: TopToolbar(
+                            onOpenFile: _openFile,
+                            onClose: _confirmClose,
+                            onSave: widget.allowFileOutput ? _onSave : null,
+                            onRotateCcw: () =>
+                                _rotateCurrentPage(clockwise: false),
+                            onRotateCw: () =>
+                                _rotateCurrentPage(clockwise: true),
+                            onDetailedRotation:
+                                widget.onDetailedRotation ??
+                                () => setState(() => _editingRotation = true),
+                            onUndo: _undo,
+                            onRedo: _redo,
+                            canUndo: context.watch<HistoryProvider>().canUndo,
+                            canRedo: context.watch<HistoryProvider>().canRedo,
+                            onSplit: widget.allowFileOutput ? _onSplit : null,
+                            onMerge: !widget.allowFileOutput
+                                ? null
+                                : () {
+                                    final input = context
+                                        .read<PdfProvider>()
+                                        .snapshot();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            MergeScreen(initialEdit: input),
+                                      ),
+                                    );
+                                  },
+                            onConvert: widget.allowFileOutput
+                                ? _onConvert
+                                : null,
+                            onCompress: widget.allowFileOutput
+                                ? () => openCompression(context)
+                                : null,
+                            onPassword: widget.allowFileOutput
+                                ? _onPassword
+                                : null,
+                            isEncrypted: pdf.isEncrypted,
+                            onSettings: _openSettings,
                           ),
-                        );
-                      },
-                      onConvert: _onConvert,
-                      onPassword: _onPassword,
-                      isEncrypted: pdf.isEncrypted,
-                      onSettings: _openSettings,
+                        ),
+                      ),
                     ),
 
                     // Main content: sidebar + viewer
@@ -572,6 +636,7 @@ class _MainScreenState extends State<MainScreen> {
                         children: [
                           // Sidebar (240px)
                           Sidebar(
+                            allowReorder: !_editingRotation,
                             pageCount: pdf.pageCount,
                             selectedPage: pdf.currentPage,
                             onPageSelected: pdf.setPage,
@@ -585,27 +650,50 @@ class _MainScreenState extends State<MainScreen> {
                                 ViewerToolbar(
                                   currentPage: pdf.currentPage,
                                   totalPages: pdf.pageCount,
-                                  onFitWidth: _fitWidth,
-                                  onActualSize: _actualSize,
-                                  onFitHeight: _fitHeight,
+                                  onFitWidth: _editingRotation
+                                      ? null
+                                      : _fitWidth,
+                                  onActualSize: _editingRotation
+                                      ? null
+                                      : _actualSize,
+                                  onFitHeight: _editingRotation
+                                      ? null
+                                      : _fitHeight,
                                   onPrev: pdf.prevPage,
                                   onNext: pdf.nextPage,
                                 ),
 
                                 // PDF viewer
                                 Expanded(
-                                  child: pdf.pdfBytes != null
-                                      ? PdfViewerWidget(
-                                          pdfBytes: pdf.pdfBytes!,
-                                          sourceName:
-                                              '${pdf.fileName}_v${pdf.viewerVersion}',
-                                          controller: _viewerController,
-                                          currentPage: pdf.currentPage,
-                                          onPageChanged: pdf.setPage,
-                                          passwordProvider:
-                                              pdf.viewerPasswordProvider,
-                                        )
-                                      : const SizedBox.shrink(),
+                                  child: Builder(
+                                    builder: (context) {
+                                      if (_editingRotation) {
+                                        return RotationWorkspace(
+                                          key: ObjectKey(pdf.document),
+                                          onClose: () => setState(
+                                            () => _editingRotation = false,
+                                          ),
+                                        );
+                                      }
+                                      final viewer = pdf.pdfBytes != null
+                                          ? PdfViewerWidget(
+                                              pdfBytes: pdf.pdfBytes!,
+                                              sourceName:
+                                                  '${pdf.fileName}_v${pdf.viewerVersion}',
+                                              controller: _viewerController,
+                                              currentPage: pdf.currentPage,
+                                              onPageChanged: pdf.setPage,
+                                              passwordProvider:
+                                                  pdf.viewerPasswordProvider,
+                                            )
+                                          : const SizedBox.shrink();
+                                      return widget.viewerBuilder?.call(
+                                            context,
+                                            viewer,
+                                          ) ??
+                                          viewer;
+                                    },
+                                  ),
                                 ),
                               ],
                             ),
@@ -650,10 +738,12 @@ class _MainScreenState extends State<MainScreen> {
                         ],
                       ),
                       centerText: '',
-                      rightWidget: ZoomControls(
-                        zoom: _displayZoom,
-                        onChanged: _setZoom,
-                      ),
+                      rightWidget: _editingRotation
+                          ? null
+                          : ZoomControls(
+                              zoom: _displayZoom,
+                              onChanged: _setZoom,
+                            ),
                     ),
                   ],
                 ),

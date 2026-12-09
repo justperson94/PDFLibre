@@ -8,6 +8,8 @@ import 'providers/pdf_provider.dart';
 import 'providers/settings_provider.dart';
 import 'screens/empty_state_screen.dart';
 import 'screens/main_screen.dart';
+import 'screens/image_pdf_screen.dart';
+import 'services/image_pdf_service.dart';
 import 'screens/merge_screen.dart';
 import 'services/window_chrome_service.dart';
 import 'theme/app_theme.dart';
@@ -15,7 +17,10 @@ import 'utils/constants.dart';
 import 'utils/pdf_open_helper.dart';
 
 class PDFLibreApp extends StatelessWidget {
-  const PDFLibreApp({super.key});
+  const PDFLibreApp({super.key, this.mainScreenBuilder});
+
+  /// Allows executable design previews to use the real application shell.
+  final WidgetBuilder? mainScreenBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +51,7 @@ class PDFLibreApp extends StatelessWidget {
         textTheme: GoogleFonts.interTextTheme(lightBase.textTheme),
         colorScheme: lightBase.colorScheme.copyWith(
           primary: AppColors.light.accentPrimary,
+          onPrimary: AppColors.light.onAccent,
           surface: AppColors.light.surfacePrimary,
           onSurface: AppColors.light.foregroundPrimary,
         ),
@@ -56,12 +62,15 @@ class PDFLibreApp extends StatelessWidget {
         textTheme: GoogleFonts.interTextTheme(darkBase.textTheme),
         colorScheme: darkBase.colorScheme.copyWith(
           primary: AppColors.dark.accentPrimary,
+          onPrimary: AppColors.dark.onAccent,
           surface: AppColors.dark.surfacePrimary,
           onSurface: AppColors.dark.foregroundPrimary,
         ),
         extensions: const [AppColors.dark],
       ),
-      home: const _WindowChromeSync(child: _DropWrapper()),
+      home: _WindowChromeSync(
+        child: _DropWrapper(mainScreenBuilder: mainScreenBuilder),
+      ),
     );
   }
 }
@@ -95,7 +104,9 @@ class _WindowChromeSyncState extends State<_WindowChromeSync> {
 }
 
 class _DropWrapper extends StatefulWidget {
-  const _DropWrapper();
+  const _DropWrapper({this.mainScreenBuilder});
+
+  final WidgetBuilder? mainScreenBuilder;
 
   @override
   State<_DropWrapper> createState() => _DropWrapperState();
@@ -108,6 +119,7 @@ class _DropWrapperState extends State<_DropWrapper> {
   Widget build(BuildContext context) {
     return DropTarget(
       onDragEntered: (_) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
         // Skip overlay if a PDF is already open
         if (context.read<PdfProvider>().hasDocument) return;
         setState(() => _isDragging = true);
@@ -115,6 +127,7 @@ class _DropWrapperState extends State<_DropWrapper> {
       onDragExited: (_) => setState(() => _isDragging = false),
       onDragDone: (details) async {
         setState(() => _isDragging = false);
+        if (ModalRoute.of(context)?.isCurrent != true) return;
         final files = details.files;
         if (files.isEmpty) return;
 
@@ -123,6 +136,30 @@ class _DropWrapperState extends State<_DropWrapper> {
             .map((f) => f.path)
             .toList();
 
+        final imagePaths = files
+            .where((f) => ImagePdfService.supports(f.path))
+            .map((f) => f.path)
+            .toList();
+        if (imagePaths.isNotEmpty && pdfPaths.isNotEmpty) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(S.of(context).mixedFiles)));
+          return;
+        }
+        if (imagePaths.length == files.length) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ImagePdfScreen(initialPaths: imagePaths),
+            ),
+          );
+          return;
+        }
+        if (pdfPaths.length != files.length) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(S.of(context).supportedFiles)));
+          return;
+        }
         if (pdfPaths.isEmpty) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -171,7 +208,8 @@ class _DropWrapperState extends State<_DropWrapper> {
       child: Consumer<PdfProvider>(
         builder: (context, pdf, _) {
           if (pdf.hasDocument) {
-            return const MainScreen();
+            return widget.mainScreenBuilder?.call(context) ??
+                const MainScreen();
           }
           return EmptyStateScreen(isDragging: _isDragging);
         },
