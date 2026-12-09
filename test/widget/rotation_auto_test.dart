@@ -25,6 +25,160 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('short auto keeps controls and preview still without a dialog', (
+    tester,
+  ) async {
+    for (final small in [false, true]) {
+      await size(tester, small ? const Size(660, 484) : const Size(1000, 700));
+      final result = Completer<List<DeskewPageResult>>();
+      var calls = 0;
+      await tester.pumpWidget(
+        wrapWithApp(
+          Scaffold(
+            body: RotationEditor(
+              pageChild: const SizedBox(),
+              pageSize: const Size(595, 842),
+              currentPage: 1,
+              pageCount: 1,
+              onCancel: () {},
+              onApply: (_) => fail('Cannot apply while analyzing'),
+              onAuto: (pages, drafts, progress) {
+                calls++;
+                return result.future;
+              },
+            ),
+          ),
+          textScale: small ? 2 : 1,
+        ),
+      );
+      final controls = find.byKey(const ValueKey('rotation-controls'));
+      final preview = find.byKey(const ValueKey('rotation-page-transform'));
+      final beforeControls = tester.getRect(controls);
+      final beforePreview = tester.getRect(preview);
+      final auto = find.byKey(const ValueKey('rotation-auto'));
+      await tester.tap(auto);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getRect(controls), beforeControls);
+      expect(tester.getRect(preview), beforePreview);
+      expect(find.byType(Dialog), findsNothing);
+      expect(tester.widget<TextButton>(auto).onPressed, isNull);
+      expect(
+        tester
+            .widget<ElevatedButton>(
+              find.byKey(const ValueKey('rotation-apply')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('rotation-angle-field')),
+            )
+            .enabled,
+        isFalse,
+      );
+      expect(calls, 1);
+      result.complete(const [
+        DeskewPageResult(0, DeskewEstimate(-2, DeskewStatus.correction)),
+      ]);
+      await tester.pump();
+      expect(find.byType(Dialog), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(Dialog), findsNothing);
+      expect(tester.widget<TextButton>(auto).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('slow auto uses the common progress dialog without resizing', (
+    tester,
+  ) async {
+    await size(tester);
+    final result = Completer<List<DeskewPageResult>>();
+    late void Function(int, int) progress;
+    await tester.pumpWidget(
+      wrapWithApp(
+        Scaffold(
+          body: RotationEditor(
+            pageChild: const SizedBox(),
+            pageSize: const Size(595, 842),
+            currentPage: 1,
+            pageCount: 3,
+            onCancel: () {},
+            onApply: (_) {},
+            onAuto: (pages, drafts, onProgress) {
+              progress = onProgress;
+              return result.future;
+            },
+          ),
+        ),
+      ),
+    );
+    final controls = find.byKey(const ValueKey('rotation-controls'));
+    final preview = find.byKey(const ValueKey('rotation-page-transform'));
+    final beforeControls = tester.getRect(controls);
+    final beforePreview = tester.getRect(preview);
+    await tester.tap(find.byKey(const ValueKey('rotation-auto')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(find.byType(Dialog), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(Dialog), findsOneWidget);
+    progress(1, 3);
+    await tester.pump();
+    expect(find.text('33%'), findsOneWidget);
+    expect(tester.getRect(controls), beforeControls);
+    expect(tester.getRect(preview), beforePreview);
+    result.complete(const [
+      DeskewPageResult(0, DeskewEstimate(-2, DeskewStatus.correction)),
+    ]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('rotation-angle-field')))
+          .controller!
+          .text,
+      '-2.0',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('auto failure keeps the editor usable and shows its error', (
+    tester,
+  ) async {
+    await size(tester);
+    await tester.pumpWidget(
+      wrapWithApp(
+        Scaffold(
+          body: RotationEditor(
+            pageChild: const SizedBox(),
+            pageSize: const Size(595, 842),
+            currentPage: 1,
+            pageCount: 1,
+            onCancel: () {},
+            onApply: (_) {},
+            onAuto: (pages, drafts, progress) async =>
+                throw StateError('analysis failed'),
+          ),
+        ),
+      ),
+    );
+    final auto = find.byKey(const ValueKey('rotation-auto'));
+    await tester.tap(auto);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(tester.widget<TextButton>(auto).onPressed, isNotNull);
+    expect(find.textContaining('alignment failed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'auto uses per-page angles; manual adjustment and exclusions share one apply',
     (tester) async {
@@ -157,7 +311,12 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('rotation-auto')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('rotation-apply')), findsNothing);
+    expect(
+      tester
+          .widget<ElevatedButton>(find.byKey(const ValueKey('rotation-apply')))
+          .onPressed,
+      isNull,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pump();
     result.complete(const [
@@ -168,6 +327,51 @@ void main() {
     expect(applied, isFalse);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'visible progress cancel closes editor and discards late results',
+    (tester) async {
+      await size(tester);
+      final result = Completer<List<DeskewPageResult>>();
+      var closed = false, applied = false;
+      await tester.pumpWidget(
+        wrapWithApp(
+          Scaffold(
+            body: StatefulBuilder(
+              builder: (context, update) => closed
+                  ? const Text('Closed')
+                  : RotationEditor(
+                      pageChild: const SizedBox(),
+                      pageSize: const Size(595, 842),
+                      currentPage: 1,
+                      pageCount: 1,
+                      onCancel: () => update(() => closed = true),
+                      onApply: (_) => applied = true,
+                      onAuto: (pages, drafts, progress) => result.future,
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('rotation-auto')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await tester.pump();
+      expect(closed, isTrue);
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+      result.complete(const [
+        DeskewPageResult(0, DeskewEstimate(-2, DeskewStatus.correction)),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(applied, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('automatic results fit the minimum viewer at 200 percent text', (
     tester,

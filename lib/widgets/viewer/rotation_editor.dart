@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../dialogs/progress_dialog.dart';
 import '../../l10n/strings.dart';
 import '../../models/page_correction.dart';
 import '../../services/deskew_service.dart';
@@ -85,7 +86,6 @@ class _RotationEditorState extends State<RotationEditor> {
   final Set<int> _selected = {};
   bool _busy = false;
   bool _review = false;
-  double _progress = 0;
   String? _error;
 
   @override
@@ -125,17 +125,31 @@ class _RotationEditorState extends State<RotationEditor> {
     _remember();
     setState(() {
       _busy = true;
-      _progress = 0;
       _error = null;
     });
     try {
-      final results = await widget.onAuto!(pages, Map.of(_drafts), (
-        current,
-        total,
-      ) {
-        if (mounted) setState(() => _progress = current / total);
-      });
+      var results = const <DeskewPageResult>[];
+      Object? failure;
+      final completed = await runWithProgressDialog(
+        context: context,
+        title: context.sRead.rotationAuto,
+        showDelay: const Duration(milliseconds: 300),
+        minVisibleDuration: const Duration(milliseconds: 250),
+        onCancel: widget.onCancel,
+        task: (progress, cancelToken) async {
+          try {
+            results = await widget.onAuto!(pages, Map.of(_drafts), progress);
+          } on DeskewCancelled {
+            cancelToken.cancel();
+          } catch (error) {
+            failure = error;
+            rethrow;
+          }
+        },
+      );
       if (!mounted) return;
+      if (failure != null) throw failure!;
+      if (!completed) return;
       setState(() {
         _results = results;
         _selected.clear();
@@ -173,7 +187,7 @@ class _RotationEditorState extends State<RotationEditor> {
       // Closing the editor cancels the analysis without changing the document.
     } catch (e) {
       debugPrint('[PDFLibre] Automatic alignment failed: $e');
-      if (mounted) setState(() => _error = context.s.rotationAutoFailed);
+      if (mounted) setState(() => _error = context.sRead.rotationAutoFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -191,6 +205,7 @@ class _RotationEditorState extends State<RotationEditor> {
   }
 
   void _change(double value, {bool updateText = true}) {
+    if (_busy) return;
     setState(() {
       _degrees = (value.clamp(-180, 180) * 10).round() / 10;
       _compare = false;
@@ -403,6 +418,7 @@ class _RotationEditorState extends State<RotationEditor> {
   Widget _options(BuildContext context) {
     final s = context.s;
     return PopupMenuButton<String>(
+      enabled: !_busy,
       tooltip: s.rotationOptions,
       icon: const Icon(LucideIcons.moreHorizontal, size: 18),
       onSelected: (value) {
@@ -448,19 +464,6 @@ class _RotationEditorState extends State<RotationEditor> {
     final s = context.s;
     final pages = _pages;
     final labels = [s.currentPage, s.pageRange, s.allPages];
-    if (_busy) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Expanded(child: LinearProgressIndicator(value: _progress)),
-            const SizedBox(width: 12),
-            Text('${s.working} ${(_progress * 100).round()}%'),
-            TextButton(onPressed: widget.onCancel, child: Text(s.cancel)),
-          ],
-        ),
-      );
-    }
     return Container(
       key: const ValueKey('rotation-controls'),
       width: double.infinity,
@@ -491,7 +494,7 @@ class _RotationEditorState extends State<RotationEditor> {
                   const SizedBox(width: 8),
                   IconButton(
                     tooltip: '−0.1°',
-                    onPressed: () => _change(_degrees - .1),
+                    onPressed: _busy ? null : () => _change(_degrees - .1),
                     icon: const Icon(LucideIcons.minus, size: 16),
                   ),
                   SizedBox(
@@ -500,6 +503,7 @@ class _RotationEditorState extends State<RotationEditor> {
                       label: s.rotationAngle,
                       child: TextField(
                         key: const ValueKey('rotation-angle-field'),
+                        enabled: !_busy,
                         controller: _angle,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -538,7 +542,7 @@ class _RotationEditorState extends State<RotationEditor> {
                   ),
                   IconButton(
                     tooltip: '+0.1°',
-                    onPressed: () => _change(_degrees + .1),
+                    onPressed: _busy ? null : () => _change(_degrees + .1),
                     icon: const Icon(LucideIcons.plus, size: 16),
                   ),
                 ],
@@ -556,18 +560,22 @@ class _RotationEditorState extends State<RotationEditor> {
                       for (var i = 0; i < labels.length; i++)
                         DropdownMenuItem(value: i, child: Text(labels[i])),
                     ],
-                    onChanged: (value) => setState(() {
-                      _scope = value!;
-                      _results = null;
-                      _selected.clear();
-                    }),
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _scope = value!;
+                            _results = null;
+                            _selected.clear();
+                          }),
                   ),
                 ),
               ),
               if (widget.onAuto != null)
                 TextButton.icon(
                   key: const ValueKey('rotation-auto'),
-                  onPressed: pages.isEmpty || !_angleValid ? null : _auto,
+                  onPressed: _busy || pages.isEmpty || !_angleValid
+                      ? null
+                      : _auto,
                   icon: const Icon(LucideIcons.wand2, size: 16),
                   label: Text(s.rotationAuto),
                 ),
@@ -584,7 +592,7 @@ class _RotationEditorState extends State<RotationEditor> {
                       foregroundColor: c.onAccent,
                       elevation: 0,
                     ),
-                    onPressed: !_angleValid || _selection.isEmpty
+                    onPressed: _busy || !_angleValid || _selection.isEmpty
                         ? null
                         : () => widget.onApply(
                             RotationPreviewSelection(
@@ -603,7 +611,7 @@ class _RotationEditorState extends State<RotationEditor> {
           if (_error != null) Text(_error!, style: TextStyle(color: c.danger)),
           if (_results != null) ...[
             TextButton(
-              onPressed: _results!.length > 1
+              onPressed: !_busy && _results!.length > 1
                   ? () => setState(() => _review = !_review)
                   : null,
               child: Text(
@@ -631,14 +639,16 @@ class _RotationEditorState extends State<RotationEditor> {
                       dense: true,
                       controlAffinity: ListTileControlAffinity.leading,
                       value: _selected.contains(i),
-                      onChanged: (checked) => setState(() {
-                        if (checked == true) {
-                          _drafts[i] = correction;
-                          _selected.add(i);
-                        } else {
-                          _selected.remove(i);
-                        }
-                      }),
+                      onChanged: _busy
+                          ? null
+                          : (checked) => setState(() {
+                              if (checked == true) {
+                                _drafts[i] = correction;
+                                _selected.add(i);
+                              } else {
+                                _selected.remove(i);
+                              }
+                            }),
                       title: Text(
                         '${s.pageLabel(i + 1)} · ${correction.degrees.toStringAsFixed(1)}°',
                       ),
@@ -647,7 +657,9 @@ class _RotationEditorState extends State<RotationEditor> {
                           : null,
                       secondary: IconButton(
                         tooltip: s.pageLabel(i + 1),
-                        onPressed: () => widget.onViewPage?.call(i + 1),
+                        onPressed: _busy
+                            ? null
+                            : () => widget.onViewPage?.call(i + 1),
                         icon: const Icon(LucideIcons.eye, size: 16),
                       ),
                     );
@@ -662,6 +674,7 @@ class _RotationEditorState extends State<RotationEditor> {
                 constraints: const BoxConstraints(maxWidth: 360),
                 child: TextField(
                   key: const ValueKey('rotation-range-field'),
+                  enabled: !_busy,
                   controller: _range,
                   decoration: InputDecoration(
                     labelText: s.pageRange,
@@ -686,7 +699,10 @@ class _RotationEditorState extends State<RotationEditor> {
   Widget build(BuildContext context) => Column(
     children: [
       Expanded(
-        child: AbsorbPointer(absorbing: _busy, child: _preview(context)),
+        child: ExcludeFocus(
+          excluding: _busy,
+          child: AbsorbPointer(absorbing: _busy, child: _preview(context)),
+        ),
       ),
       if (widget.editing) _controls(context),
     ],
