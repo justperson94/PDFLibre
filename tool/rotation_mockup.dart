@@ -23,8 +23,16 @@ SemanticsHandle? _semantics;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   pdfrxFlutterInitialize(dismissPdfiumWasmWarnings: true);
-  _semantics = SemanticsBinding.instance.ensureSemantics();
-  debugPrint('Rotation mockup semantics: ${_semantics.runtimeType}');
+  // macOS discards native semantics updates while the app is inactive. Let
+  // its enable/disable signal recreate the complete tree on activation, as
+  // lib/main.dart does. A permanent Dart handle would keep only incremental
+  // updates flowing into a newly created, empty native accessibility bridge.
+  // The opt-in override exists only to reproduce the old QA startup failure.
+  if (!Platform.isMacOS ||
+      const bool.fromEnvironment('ROTATION_FORCE_SEMANTICS')) {
+    _semantics = SemanticsBinding.instance.ensureSemantics();
+  }
+  debugPrint('Rotation mockup forced semantics: ${_semantics != null}');
   // The executable preview keeps settings in memory, away from user preferences.
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
