@@ -94,11 +94,6 @@ class PdfProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _encodeTimer?.cancel();
-      _document?.dispose();
-      _document = null;
-      _password = null;
-
       final file = File(filePath);
       if (!file.existsSync()) {
         throw FileSystemException(S.current.fileNotFound, filePath);
@@ -120,11 +115,17 @@ class PdfProvider extends ChangeNotifier {
           return value;
         };
       }
-      _document = await PdfDocument.openData(
+      final document = await PdfDocument.openData(
         bytes,
         sourceName: filePath,
         passwordProvider: captureProvider,
       );
+      // Commit only after opening succeeds. A failed/cancelled replacement
+      // must retain the current document, edits and the screen's context.
+      _encodeTimer?.cancel();
+      final previousDocument = _document;
+      final previousPath = _originalFilePath;
+      _document = document;
       _password = candidatePassword;
       _originalPdfBytes = bytes;
       _pdfBytes = bytes;
@@ -136,19 +137,14 @@ class PdfProvider extends ChangeNotifier {
       _currentPage = 1;
       _rotations.clear();
       _pageOrder = List.generate(_document!.pages.length, (i) => i);
+      previousDocument?.dispose();
+      if (previousPath.isNotEmpty && previousPath != filePath) {
+        PdfPasswordCache.remove(previousPath);
+      }
       _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
-      _document = null;
-      _pdfBytes = null;
-      _originalPdfBytes = null;
-      _password = null;
-      _originalFilePath = '';
-      _fileName = '';
-      _fileSize = '';
-      _rotations.clear();
-      _pageOrder = [];
       _isLoading = false;
       _error = e.toString();
       notifyListeners();

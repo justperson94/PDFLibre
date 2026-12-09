@@ -49,22 +49,10 @@ class PdfViewerWidget extends StatefulWidget {
 
 class _PdfViewerWidgetState extends State<PdfViewerWidget> {
   bool _syncing = false;
+  int _navigation = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_onViewerChanged);
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onViewerChanged);
-    super.dispose();
-  }
-
-  void _onViewerChanged() {
-    if (_syncing || !widget.controller.isReady) return;
-    final viewerPage = widget.controller.pageNumber;
+  void _onPageChanged(int? viewerPage) {
+    if (!mounted || _syncing) return;
     if (viewerPage != null && viewerPage != widget.currentPage) {
       widget.onPageChanged(viewerPage);
     }
@@ -73,12 +61,31 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
   @override
   void didUpdateWidget(PdfViewerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.sourceName != widget.sourceName ||
+        oldWidget.controller != widget.controller) {
+      _navigation++;
+      _syncing = false;
+      return;
+    }
     if (oldWidget.currentPage != widget.currentPage &&
-        widget.controller.isReady) {
-      _syncing = true;
-      widget.controller
-          .goToPage(pageNumber: widget.currentPage)
-          .then((_) => _syncing = false);
+        widget.controller.isReady &&
+        widget.controller.pageNumber != widget.currentPage) {
+      _goToPage(widget.currentPage);
+    }
+  }
+
+  Future<void> _goToPage(int page) async {
+    final navigation = ++_navigation;
+    _syncing = true;
+    try {
+      await widget.controller.goToPage(pageNumber: page);
+    } finally {
+      if (mounted && navigation == _navigation) {
+        _syncing = false;
+        if (widget.controller.isReady) {
+          _onPageChanged(widget.controller.pageNumber);
+        }
+      }
     }
   }
 
@@ -101,6 +108,9 @@ class _PdfViewerWidgetState extends State<PdfViewerWidget> {
             offset: Offset(0, 2),
           ),
           enableKeyboardNavigation: false,
+          // Controller listeners track the transform before pdfrx resolves
+          // its current page. Use the page callback to avoid stale labels.
+          onPageChanged: _onPageChanged,
           scrollByMouseWheel: _pdfWheelMultiplier(),
         ),
         initialPageNumber: widget.currentPage,
