@@ -26,6 +26,7 @@ class ToolbarButton extends StatefulWidget {
 
 class _ToolbarButtonState extends State<ToolbarButton> {
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +40,8 @@ class _ToolbarButtonState extends State<ToolbarButton> {
     return Semantics(
       button: true,
       enabled: enabled,
+      focusable: enabled,
+      focused: _focused,
       label: widget.tooltip,
       onTap: widget.onTap,
       excludeSemantics: true,
@@ -51,8 +54,14 @@ class _ToolbarButtonState extends State<ToolbarButton> {
             color: _hovered && enabled
                 ? colors.surfaceTertiary
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+              side: _focused
+                  ? BorderSide(color: colors.accentPrimary, width: 2)
+                  : BorderSide.none,
+            ),
             child: InkWell(
+              onFocusChange: (focused) => setState(() => _focused = focused),
               borderRadius: BorderRadius.circular(AppTheme.roundedMd),
               onTap: widget.onTap,
               child: Padding(

@@ -48,6 +48,7 @@ class PDFLibreApp extends StatelessWidget {
         textTheme: GoogleFonts.interTextTheme(lightBase.textTheme),
         colorScheme: lightBase.colorScheme.copyWith(
           primary: AppColors.light.accentPrimary,
+          onPrimary: AppColors.light.onAccent,
           surface: AppColors.light.surfacePrimary,
           onSurface: AppColors.light.foregroundPrimary,
         ),
@@ -58,6 +59,7 @@ class PDFLibreApp extends StatelessWidget {
         textTheme: GoogleFonts.interTextTheme(darkBase.textTheme),
         colorScheme: darkBase.colorScheme.copyWith(
           primary: AppColors.dark.accentPrimary,
+          onPrimary: AppColors.dark.onAccent,
           surface: AppColors.dark.surfacePrimary,
           onSurface: AppColors.dark.foregroundPrimary,
         ),

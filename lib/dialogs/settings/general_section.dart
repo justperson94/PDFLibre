@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/strings.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/common/choice_control.dart';
 
 /// 일반 section — theme mode + language selection.
 ///
@@ -153,7 +154,8 @@ class _ThemeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return ChoiceControl(
+      selected: selected,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppTheme.roundedMd),
       child: Container(

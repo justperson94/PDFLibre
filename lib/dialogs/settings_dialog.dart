@@ -103,6 +103,7 @@ class _SettingsDialogState extends State<_SettingsDialog>
                 alignment: Alignment.center,
                 child: Icon(
                   LucideIcons.x,
+                  semanticLabel: s.close,
                   size: 12,
                   color: context.colors.foregroundSecondary,
                 ),

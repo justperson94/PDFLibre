@@ -1,11 +1,11 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../l10n/strings.dart';
 import '../../theme/app_theme.dart';
+import '../common/reorder_handle.dart';
 
 /// Sidebar page thumbnail (actual PDF rendering + rotation metadata)
 class PageThumbnail extends StatefulWidget {
@@ -17,6 +17,8 @@ class PageThumbnail extends StatefulWidget {
     required this.onTap,
     this.rotation = 0,
     this.dragIndex,
+    this.onMoveEarlier,
+    this.onMoveLater,
   });
 
   final PdfPage page;
@@ -29,6 +31,8 @@ class PageThumbnail extends StatefulWidget {
 
   /// Index for drag handle (null disables dragging)
   final int? dragIndex;
+  final VoidCallback? onMoveEarlier;
+  final VoidCallback? onMoveLater;
 
   @override
   State<PageThumbnail> createState() => _PageThumbnailState();
@@ -126,80 +130,80 @@ class _PageThumbnailState extends State<PageThumbnail> {
       );
     }
 
-    return InkWell(
-      onTap: widget.onTap,
-      child: Container(
-        height: fixedSize + AppTheme.spacingSm * 2,
-        decoration: BoxDecoration(
-          color: widget.selected
-              ? colors.accentPrimary.withValues(alpha: 0.1)
-              : Colors.transparent,
-          border: Border(
-            left: BorderSide(
-              color: widget.selected
-                  ? colors.accentPrimary
-                  : Colors.transparent,
-              width: 2,
+    return Semantics(
+      container: true,
+      button: true,
+      selected: widget.selected,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Container(
+          height: fixedSize + AppTheme.spacingSm * 2,
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? colors.accentPrimary.withValues(alpha: 0.1)
+                : Colors.transparent,
+            border: Border(
+              left: BorderSide(
+                color: widget.selected
+                    ? colors.accentPrimary
+                    : Colors.transparent,
+                width: 2,
+              ),
             ),
           ),
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.spacingMd,
-          vertical: AppTheme.spacingSm,
-        ),
-        child: Row(
-          children: [
-            // Drag handle
-            if (widget.dragIndex != null)
-              ReorderableDragStartListener(
-                index: widget.dragIndex!,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppTheme.spacingXs),
-                  child: Icon(
-                    LucideIcons.gripVertical,
-                    size: 14,
-                    color: colors.foregroundMuted,
-                  ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spacingMd,
+            vertical: AppTheme.spacingSm,
+          ),
+          child: Row(
+            children: [
+              // Drag handle
+              if (widget.dragIndex != null)
+                ReorderHandle(
+                  index: widget.dragIndex,
+                  label: s.pageLabel(widget.pageNumber),
+                  onEarlier: widget.onMoveEarlier,
+                  onLater: widget.onMoveLater,
                 ),
-              ),
-            // Fixed size thumbnail area -- image centered inside
-            SizedBox(
-              width: fixedSize,
-              height: fixedSize,
-              child: Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: colors.surfacePrimary,
-                    borderRadius: BorderRadius.circular(AppTheme.roundedSm),
-                    border: Border.all(
-                      color: widget.selected
-                          ? colors.accentPrimary
-                          : colors.borderSubtle,
-                      width: widget.selected ? 2 : 1,
+              // Fixed size thumbnail area -- image centered inside
+              SizedBox(
+                width: fixedSize,
+                height: fixedSize,
+                child: Center(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colors.surfacePrimary,
+                      borderRadius: BorderRadius.circular(AppTheme.roundedSm),
+                      border: Border.all(
+                        color: widget.selected
+                            ? colors.accentPrimary
+                            : colors.borderSubtle,
+                        width: widget.selected ? 2 : 1,
+                      ),
                     ),
+                    clipBehavior: Clip.antiAlias,
+                    child: imageWidget,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: imageWidget,
                 ),
               ),
-            ),
-            const SizedBox(width: AppTheme.spacingSm),
-            Expanded(
-              child: Text(
-                s.pageLabel(widget.pageNumber),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: widget.selected
-                      ? colors.accentPrimary
-                      : colors.foregroundSecondary,
-                  fontWeight: widget.selected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
+              const SizedBox(width: AppTheme.spacingSm),
+              Expanded(
+                child: Text(
+                  s.pageLabel(widget.pageNumber),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: widget.selected
+                        ? colors.accentPrimary
+                        : colors.foregroundSecondary,
+                    fontWeight: widget.selected
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdflibre/dialogs/compression_dialog.dart';
+import 'package:pdflibre/providers/settings_provider.dart';
 import 'package:pdflibre/services/compression_service.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -13,6 +14,7 @@ import 'test_harness.dart';
 
 class SavePicker extends FilePicker {
   String? nextPath;
+  String? lastInitialDirectory;
   @override
   Future<String?> saveFile({
     String? dialogTitle,
@@ -22,7 +24,19 @@ class SavePicker extends FilePicker {
     List<String>? allowedExtensions,
     Uint8List? bytes,
     bool lockParentWindow = false,
-  }) async => nextPath;
+  }) async {
+    lastInitialDirectory = initialDirectory;
+    return nextPath;
+  }
+}
+
+class FixedFolderSettings extends SettingsProvider {
+  FixedFolderSettings(this.folder);
+  final String folder;
+  @override
+  SaveLocationMode get saveMode => SaveLocationMode.fixedFolder;
+  @override
+  String get saveFolder => folder;
 }
 
 void main() {
@@ -52,8 +66,12 @@ void main() {
       .cast<Directory>()
       .toList();
 
-  Future<void> open(WidgetTester tester) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 760));
+  Future<void> open(
+    WidgetTester tester, {
+    String? binaryPath,
+    double textScale = 1,
+  }) async {
+    await tester.binding.setSurfaceSize(const Size(900, 578));
     await tester.pumpWidget(
       wrapWithApp(
         Builder(
@@ -62,6 +80,9 @@ void main() {
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (_) => CompressionDialog(
+                  createJob: () => CompressionJob(
+                    binaryPath: binaryPath ?? Platform.environment['QPDF_PATH'],
+                  ),
                   input: CompressionInput(
                     bytes: buildSequentialPdf(2),
                     sourcePath: source.path,
@@ -73,6 +94,8 @@ void main() {
             ),
           ),
         ),
+        settings: FixedFolderSettings(dir.path),
+        textScale: textScale,
       ),
     );
     await tester.tap(find.text('Open compression'));
@@ -103,6 +126,18 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  testWidgets('Compression controls fit 200% text at minimum window size', (
+    tester,
+  ) async {
+    await open(tester, textScale: 2);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Adjust image quality'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.binding.setSurfaceSize(null);
+  }, skip: !native);
+
   testWidgets(
     'Save picker cancel retains result; original is protected; retry saves the same bytes',
     (tester) async {
@@ -118,6 +153,7 @@ void main() {
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
+      expect(picker.lastInitialDirectory, dir.path);
       expect(find.text('Compressed'), findsOneWidget);
       expect(await tester.runAsync(temp.exists), isTrue);
       picker.nextPath = source.path;
@@ -142,6 +178,28 @@ void main() {
       expect(await tester.runAsync(temp.exists), isFalse);
       expect(await tester.runAsync(source.readAsBytes), buildSequentialPdf(2));
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.binding.setSurfaceSize(null);
+    },
+    skip: !native,
+  );
+
+  testWidgets(
+    'Missing qpdf shows an error and allows closing without a result',
+    (tester) async {
+      await open(tester, binaryPath: '${dir.path}/missing-qpdf');
+      await tester.tap(find.widgetWithText(FilledButton, 'Compress'));
+      await until(
+        tester,
+        () => find.textContaining('Compression failed.').evaluate().isNotEmpty,
+      );
+      expect(find.text('Compressed'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+      await until(
+        tester,
+        () => find.byType(CompressionDialog).evaluate().isEmpty,
+      );
       await tester.pumpWidget(const SizedBox());
       await tester.binding.setSurfaceSize(null);
     },

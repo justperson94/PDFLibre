@@ -51,8 +51,9 @@ Future<void> openCompression(
 }
 
 class CompressionDialog extends StatefulWidget {
-  const CompressionDialog({super.key, required this.input});
+  const CompressionDialog({super.key, required this.input, this.createJob});
   final CompressionInput input;
+  final CompressionJob Function()? createJob;
 
   @override
   State<CompressionDialog> createState() => _CompressionDialogState();
@@ -86,7 +87,7 @@ class _CompressionDialogState extends State<CompressionDialog> {
 
   Future<void> _compress() async {
     if (_busy || _saving || _closing) return;
-    final job = CompressionJob();
+    final job = widget.createJob?.call() ?? CompressionJob();
     _job = job;
     setState(() {
       _busy = true;
@@ -250,7 +251,11 @@ class _CompressionDialogState extends State<CompressionDialog> {
                     IconButton(
                       tooltip: s.close,
                       onPressed: _saving || _closing ? null : _close,
-                      icon: const Icon(LucideIcons.x, size: 18),
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: 18,
+                        semanticLabel: s.close,
+                      ),
                     ),
                   ],
                 ),
@@ -285,7 +290,7 @@ class _CompressionDialogState extends State<CompressionDialog> {
                               ),
                               labelStyle: TextStyle(
                                 color: _mode == CompressionMode.lossless
-                                    ? Colors.white
+                                    ? colors.onAccent
                                     : colors.foregroundPrimary,
                               ),
                               selected: _mode == CompressionMode.lossless,
@@ -305,7 +310,7 @@ class _CompressionDialogState extends State<CompressionDialog> {
                               ),
                               labelStyle: TextStyle(
                                 color: _mode == CompressionMode.imageQuality
-                                    ? Colors.white
+                                    ? colors.onAccent
                                     : colors.foregroundPrimary,
                               ),
                               selected: _mode == CompressionMode.imageQuality,
@@ -334,6 +339,8 @@ class _CompressionDialogState extends State<CompressionDialog> {
                               Expanded(
                                 child: Slider(
                                   value: _quality.toDouble(),
+                                  semanticFormatterCallback: (v) =>
+                                      '${s.quality}: ${v.round()}%',
                                   min: 10,
                                   max: 100,
                                   divisions: 90,
@@ -376,6 +383,7 @@ class _CompressionDialogState extends State<CompressionDialog> {
                           padding: const EdgeInsets.only(top: 12),
                           child: Text(
                             _error!,
+                            semanticsLabel: _error!,
                             style: TextStyle(
                               fontSize: 13,
                               color: colors.danger,
@@ -435,9 +443,10 @@ class _CompressionDialogState extends State<CompressionDialog> {
                                       _zoom.value = Matrix4.identity();
                                     })
                                   : null,
-                              icon: const Icon(
+                              icon: Icon(
                                 LucideIcons.chevronLeft,
                                 size: 18,
+                                semanticLabel: s.previousPage,
                               ),
                             ),
                             Text('$_page / ${widget.input.pageOrder.length}'),
@@ -449,9 +458,10 @@ class _CompressionDialogState extends State<CompressionDialog> {
                                       _zoom.value = Matrix4.identity();
                                     })
                                   : null,
-                              icon: const Icon(
+                              icon: Icon(
                                 LucideIcons.chevronRight,
                                 size: 18,
+                                semanticLabel: s.nextPage,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -514,7 +524,7 @@ class _CompressionDialogState extends State<CompressionDialog> {
                           : (result == null ? _compress : _save),
                       style: FilledButton.styleFrom(
                         backgroundColor: colors.accentPrimary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: colors.onAccent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6),
                         ),

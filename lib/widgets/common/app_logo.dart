@@ -24,6 +24,7 @@ class AppLogo extends StatelessWidget {
         if (showIcon) ...[
           Image.asset(
             'assets/app_icon.png',
+            excludeFromSemantics: true,
             width: iconSize,
             height: iconSize,
             filterQuality: FilterQuality.medium,
@@ -48,7 +49,7 @@ class AppLogo extends StatelessWidget {
                 style: TextStyle(
                   fontSize: fontSize,
                   fontWeight: FontWeight.w800,
-                  color: colors.accentPrimary,
+                  color: const Color(0xFFEE6B5B),
                 ),
               ),
             ],
