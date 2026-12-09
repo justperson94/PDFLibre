@@ -21,6 +21,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify EmptyStateScreen is rendered (default language: English)
-    expect(find.text('Drop PDF files here'), findsOneWidget);
+    expect(find.text('Drop PDFs or images here'), findsOneWidget);
   });
 }
