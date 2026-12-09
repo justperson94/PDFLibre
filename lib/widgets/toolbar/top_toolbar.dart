@@ -26,6 +26,7 @@ class TopToolbar extends StatelessWidget {
     this.onSplit,
     this.onMerge,
     this.onConvert,
+    this.onCompress,
     this.onPassword,
     this.isEncrypted = false,
     this.onSettings,
@@ -43,6 +44,7 @@ class TopToolbar extends StatelessWidget {
   final VoidCallback? onSplit;
   final VoidCallback? onMerge;
   final VoidCallback? onConvert;
+  final VoidCallback? onCompress;
   final VoidCallback? onPassword;
   final bool isEncrypted;
   final VoidCallback? onSettings;
@@ -50,6 +52,7 @@ class TopToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final showLabels = MediaQuery.sizeOf(context).width >= 1120;
     return Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLg),
@@ -69,7 +72,7 @@ class TopToolbar extends StatelessWidget {
           ToolbarButton(
             icon: LucideIcons.folderOpen,
             tooltip: s.openFileTooltip(_shortcutPrefix()),
-            label: s.openLabel,
+            label: showLabels ? s.openLabel : null,
             iconColor: context.colors.accentPrimary,
             onTap: onOpenFile,
           ),
@@ -120,22 +123,29 @@ class TopToolbar extends StatelessWidget {
           ToolbarButton(
             icon: LucideIcons.scissors,
             tooltip: s.splitLabel,
-            label: s.splitLabel,
+            label: showLabels ? s.splitLabel : null,
             onTap: onSplit,
           ),
           const SizedBox(width: AppTheme.spacingXs),
           ToolbarButton(
             icon: LucideIcons.merge,
             tooltip: s.mergeLabel,
-            label: s.mergeLabel,
+            label: showLabels ? s.mergeLabel : null,
             onTap: onMerge,
           ),
           const SizedBox(width: AppTheme.spacingXs),
           ToolbarButton(
             icon: LucideIcons.image,
             tooltip: s.convertToImage,
-            label: s.convertLabel,
+            label: showLabels ? s.convertLabel : null,
             onTap: onConvert,
+          ),
+          const SizedBox(width: AppTheme.spacingXs),
+          ToolbarButton(
+            icon: LucideIcons.minimize2,
+            tooltip: s.compressPdf,
+            label: showLabels ? s.compression : null,
+            onTap: onCompress,
           ),
           const SizedBox(width: AppTheme.spacingXs),
           ToolbarButton(

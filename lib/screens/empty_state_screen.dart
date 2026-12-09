@@ -3,6 +3,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../dialogs/error_dialog.dart';
+import '../dialogs/compression_dialog.dart';
 import 'image_pdf_screen.dart';
 import '../dialogs/settings_dialog.dart';
 import '../l10n/strings.dart';
@@ -249,6 +250,14 @@ class _EmptyStateScreenState extends State<EmptyStateScreen> {
                                     icon: LucideIcons.image,
                                     label: s.pdfToImagesLabel,
                                   ),
+                                  _FeatureChip(
+                                    icon: LucideIcons.minimize2,
+                                    label: s.compression,
+                                    onTap: () => openCompression(
+                                      context,
+                                      pickFile: true,
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: AppTheme.spacingMd),
@@ -387,35 +396,41 @@ class _RecentFileItem extends StatelessWidget {
 }
 
 class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.icon, required this.label});
+  const _FeatureChip({required this.icon, required this.label, this.onTap});
+
+  final VoidCallback? onTap;
 
   final IconData icon;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.spacingSm,
-        vertical: AppTheme.spacingXs,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTheme.roundedMd),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: context.colors.foregroundSecondary),
-          const SizedBox(width: AppTheme.spacingXs),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: context.colors.foregroundSecondary,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spacingSm,
+          vertical: AppTheme.spacingXs,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppTheme.roundedMd),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: context.colors.foregroundSecondary),
+            const SizedBox(width: AppTheme.spacingXs),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: context.colors.foregroundSecondary,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

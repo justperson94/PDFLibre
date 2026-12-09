@@ -40,6 +40,7 @@ class PdfProvider extends ChangeNotifier {
   // === Getters ===
   PdfDocument? get document => _document;
   Uint8List? get pdfBytes => _pdfBytes;
+  Uint8List? get originalPdfBytes => _originalPdfBytes;
   int get version => _version;
   int get viewerVersion => _viewerVersion;
   bool get hasDocument => _document != null;
