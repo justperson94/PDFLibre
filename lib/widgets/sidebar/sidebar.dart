@@ -15,8 +15,10 @@ class Sidebar extends StatelessWidget {
     required this.pageCount,
     required this.selectedPage,
     required this.onPageSelected,
+    this.allowReorder = true,
   });
 
+  final bool allowReorder;
   final int pageCount;
   final int selectedPage;
   final ValueChanged<int> onPageSelected;
@@ -91,6 +93,7 @@ class Sidebar extends StatelessWidget {
       buildDefaultDragHandles: false,
       itemCount: pageCount,
       onReorder: (oldIndex, newIndex) {
+        if (!allowReorder) return;
         // ReorderableListView removes then inserts, so adjust the index
         if (newIndex > oldIndex) newIndex--;
         if (oldIndex == newIndex) return;
@@ -116,11 +119,12 @@ class Sidebar extends StatelessWidget {
           selected: displayPage == selectedPage,
           onTap: () => onPageSelected(displayPage),
           rotation: pdf.getPageRotation(index),
-          dragIndex: index,
-          onMoveEarlier: index > 0
+          correction: pdf.getPageCorrection(index),
+          dragIndex: allowReorder ? index : null,
+          onMoveEarlier: allowReorder && index > 0
               ? () => _move(context, index, index - 1)
               : null,
-          onMoveLater: index < pageCount - 1
+          onMoveLater: allowReorder && index < pageCount - 1
               ? () => _move(context, index, index + 1)
               : null,
         );

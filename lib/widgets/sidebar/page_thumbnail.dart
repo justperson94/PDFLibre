@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../l10n/strings.dart';
+import '../../models/page_correction.dart';
+import '../viewer/corrected_page.dart';
 import '../../theme/app_theme.dart';
 import '../common/reorder_handle.dart';
 
@@ -16,6 +18,7 @@ class PageThumbnail extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.rotation = 0,
+    this.correction,
     this.dragIndex,
     this.onMoveEarlier,
     this.onMoveLater,
@@ -28,6 +31,7 @@ class PageThumbnail extends StatefulWidget {
 
   /// Rotation angle (0, 90, 180, 270)
   final int rotation;
+  final PageCorrection? correction;
 
   /// Index for drag handle (null disables dragging)
   final int? dragIndex;
@@ -126,6 +130,18 @@ class _PageThumbnailState extends State<PageThumbnail> {
     if (rotation != 0 && _thumbnail != null) {
       imageWidget = RotatedBox(
         quarterTurns: rotation ~/ 90,
+        child: imageWidget,
+      );
+    }
+
+    if (_thumbnail != null && widget.correction != null) {
+      final swap = (rotation ~/ 90).isOdd;
+      imageWidget = CorrectedPage(
+        pageSize: Size(
+          swap ? widget.page.height : widget.page.width,
+          swap ? widget.page.width : widget.page.height,
+        ),
+        correction: widget.correction,
         child: imageWidget,
       );
     }

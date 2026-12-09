@@ -30,6 +30,23 @@ class S {
 
   String get cancel => _ko ? '취소' : 'Cancel';
   String get close => _ko ? '닫기' : 'Close';
+  String get detailedRotation => _ko ? '상세 회전' : 'Fine rotation';
+  String get rotationAngle => _ko ? '회전 각도' : 'Rotation angle';
+  String get rotationReset => _ko ? '초기화' : 'Reset';
+  String get rotationApply => _ko ? '적용' : 'Apply';
+  String get rotationOptions => _ko ? '더보기' : 'More options';
+  String get rotationScope => _ko ? '적용 범위' : 'Apply to';
+  String get rotationGrid => _ko ? '격자 표시' : 'Show grid';
+  String get rotationDrag =>
+      _ko ? '손잡이를 드래그하여 회전' : 'Drag the handle to rotate';
+  String get rotationHandle => _ko ? '회전 손잡이' : 'Rotation handle';
+  String get rotationKeepAll => _ko ? '내용 잘림 방지' : 'Prevent clipping';
+  String get rotationMargins =>
+      _ko ? '필요한 만큼 흰 여백을 추가합니다.' : 'Adds white space to retain the full page.';
+  String get rotationCompare => _ko ? '원본 보기' : 'Show original';
+  String get rotationCorrected => _ko ? '보정 보기' : 'Show correction';
+  String rotationApplied(int count) =>
+      _ko ? '$count개 페이지에 적용됨' : 'Applied to $count pages';
   String get confirm => _ko ? '확인' : 'OK';
   String get save => _ko ? '저장' : 'Save';
   String get delete => _ko ? '삭제' : 'Delete';
@@ -154,6 +171,17 @@ class S {
       _ko ? '실행 취소 ($prefix+Z)' : 'Undo ($prefix+Z)';
   String redoTooltip(String prefix) =>
       _ko ? '다시 실행 ($prefix+Shift+Z)' : 'Redo ($prefix+Shift+Z)';
+  String get rotationAuto => _ko ? '자동 맞춤' : 'Auto align';
+  String get rotationDragHint =>
+      _ko ? '손잡이를 드래그하여 기울기를 조절하세요.' : 'Drag the handle to adjust the angle.';
+  String get rotationAutoFailed => _ko
+      ? '자동 맞춤을 완료하지 못했습니다. 다시 시도해주세요.'
+      : 'Auto alignment failed. Please try again.';
+  String get rotationUncertain =>
+      _ko ? '감지 어려움 · 직접 조절 가능' : 'Uncertain · adjust manually';
+  String rotationAutoSummary(int selected, int aligned, int uncertain) => _ko
+      ? '$selected개 선택 · $aligned개 수평 · $uncertain개 확인 필요'
+      : '$selected selected · $aligned aligned · $uncertain need review';
   String get rotateLeft => _ko ? '왼쪽으로 회전' : 'Rotate left';
   String get rotateRight => _ko ? '오른쪽으로 회전' : 'Rotate right';
   String get splitLabel => _ko ? '분할' : 'Split';

@@ -17,7 +17,10 @@ import 'utils/constants.dart';
 import 'utils/pdf_open_helper.dart';
 
 class PDFLibreApp extends StatelessWidget {
-  const PDFLibreApp({super.key});
+  const PDFLibreApp({super.key, this.mainScreenBuilder});
+
+  /// Allows executable design previews to use the real application shell.
+  final WidgetBuilder? mainScreenBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +68,9 @@ class PDFLibreApp extends StatelessWidget {
         ),
         extensions: const [AppColors.dark],
       ),
-      home: const _WindowChromeSync(child: _DropWrapper()),
+      home: _WindowChromeSync(
+        child: _DropWrapper(mainScreenBuilder: mainScreenBuilder),
+      ),
     );
   }
 }
@@ -99,7 +104,9 @@ class _WindowChromeSyncState extends State<_WindowChromeSync> {
 }
 
 class _DropWrapper extends StatefulWidget {
-  const _DropWrapper();
+  const _DropWrapper({this.mainScreenBuilder});
+
+  final WidgetBuilder? mainScreenBuilder;
 
   @override
   State<_DropWrapper> createState() => _DropWrapperState();
@@ -201,7 +208,8 @@ class _DropWrapperState extends State<_DropWrapper> {
       child: Consumer<PdfProvider>(
         builder: (context, pdf, _) {
           if (pdf.hasDocument) {
-            return const MainScreen();
+            return widget.mainScreenBuilder?.call(context) ??
+                const MainScreen();
           }
           return EmptyStateScreen(isDragging: _isDragging);
         },

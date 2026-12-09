@@ -13,6 +13,7 @@ import '../services/compression_service.dart';
 import '../services/file_service.dart';
 import '../services/output_file_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/viewer/corrected_page.dart';
 import '../utils/pdf_open_helper.dart';
 
 /// Retains the compression intent while selecting a PDF from the home screen.
@@ -42,6 +43,7 @@ Future<void> openCompression(
     password: provider.currentPassword,
     pageOrder: List.of(provider.pageOrder),
     rotations: Map.of(provider.rotations),
+    corrections: Map.of(provider.corrections),
   );
   await showDialog<void>(
     context: navigator.context,
@@ -584,10 +586,23 @@ class _CompressionDialogState extends State<CompressionDialog> {
                                     ((widget.input.rotations[pageIndex] ?? 0) ~/
                                         90)) %
                                 4];
-                      return PdfPageView(
+                      final pageView = PdfPageView(
                         document: doc,
                         pageNumber: pageIndex + 1,
                         rotationOverride: rotation,
+                      );
+                      if (edited) return pageView;
+                      final page = doc.pages[pageIndex];
+                      final swap =
+                          ((widget.input.rotations[pageIndex] ?? 0) ~/ 90)
+                              .isOdd;
+                      return CorrectedPage(
+                        pageSize: Size(
+                          swap ? page.height : page.width,
+                          swap ? page.width : page.height,
+                        ),
+                        correction: widget.input.corrections[pageIndex],
+                        child: pageView,
                       );
                     },
                   ),

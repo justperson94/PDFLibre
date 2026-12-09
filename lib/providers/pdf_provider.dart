@@ -6,6 +6,9 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../l10n/strings.dart';
 import '../services/file_service.dart';
+import '../models/page_correction.dart';
+import '../services/pdf_edit_service.dart';
+import '../services/pdf_deskew_transform.dart';
 import '../utils/pdf_open_helper.dart';
 
 /// Provider for managing PDF document state
@@ -25,6 +28,7 @@ class PdfProvider extends ChangeNotifier {
 
   /// Rotation angle per page (original page index -> 0, 90, 180, 270)
   final Map<int, int> _rotations = {};
+  final Map<int, PageCorrection> _corrections = {};
 
   /// Page display order (display index -> original page index)
   List<int> _pageOrder = [];
@@ -56,6 +60,42 @@ class PdfProvider extends ChangeNotifier {
   String get fileSize => _fileSize;
   String get originalFilePath => _originalFilePath;
   Map<int, int> get rotations => Map.unmodifiable(_rotations);
+  Map<int, PageCorrection> get corrections => Map.unmodifiable(_corrections);
+  PageCorrection getPageCorrection(int displayIndex) =>
+      _corrections[getOriginalPageIndex(displayIndex)] ??
+      const PageCorrection(0);
+
+  PdfEditInput snapshot() {
+    if (_originalPdfBytes == null) throw StateError('No document');
+    return PdfEditInput(
+      bytes: _originalPdfBytes!,
+      sourcePath: _originalFilePath,
+      pageOrder: _pageOrder,
+      rotations: _rotations,
+      corrections: _corrections,
+      password: _password,
+    );
+  }
+
+  /// Replace the full original-index correction map as one history operation.
+  void applyCorrections(Map<int, PageCorrection> values) {
+    if (_document == null) return;
+    for (final e in values.entries) {
+      if (e.key < 0 ||
+          e.key >= pageCount ||
+          !e.value.degrees.isFinite ||
+          e.value.degrees.abs() > 180) {
+        throw ArgumentError('Invalid correction');
+      }
+    }
+    _corrections
+      ..clear()
+      ..addAll(values);
+    _version++;
+    notifyListeners();
+    _scheduleRebuild();
+  }
+
   List<int> get pageOrder => List.unmodifiable(_pageOrder);
 
   /// True when the currently-loaded document required (and was unlocked
@@ -146,6 +186,7 @@ class PdfProvider extends ChangeNotifier {
       _fileSize = FileService.formatFileSize(bytes.length);
       _currentPage = 1;
       _rotations.clear();
+      _corrections.clear();
       _pageOrder = List.generate(_document!.pages.length, (i) => i);
       previousDocument?.dispose();
       if (previousPath.isNotEmpty && previousPath != filePath) {
@@ -257,7 +298,7 @@ class PdfProvider extends ChangeNotifier {
     if (_disposed || _document == null || _originalPdfBytes == null) return;
     final versionAtStart = _version;
 
-    if (_rotations.isEmpty && _isDefaultOrder) {
+    if (_rotations.isEmpty && _corrections.isEmpty && _isDefaultOrder) {
       if (!identical(_pdfBytes, _originalPdfBytes)) {
         _pdfBytes = _originalPdfBytes;
         _viewerVersion++;
@@ -271,6 +312,7 @@ class PdfProvider extends ChangeNotifier {
     final originalBytes = _originalPdfBytes!;
     final order = List<int>.of(_pageOrder);
     final rotations = Map<int, int>.of(_rotations);
+    final corrections = Map<int, PageCorrection>.of(_corrections);
     final cachedPassword = _password;
     try {
       sourceDoc = await PdfDocument.openData(
@@ -294,6 +336,18 @@ class PdfProvider extends ChangeNotifier {
       targetDoc.pages = newPages;
       await targetDoc.assemble();
       if (!_isCurrentRebuild(versionAtStart)) return;
+      if (corrections.isNotEmpty) {
+        await targetDoc.reloadPages(
+          pageNumbersToReload: List.generate(
+            targetDoc.pages.length,
+            (i) => i + 1,
+          ),
+        );
+        await PdfPageTransform.apply(targetDoc, {
+          for (final e in order.indexed)
+            if (corrections.containsKey(e.$2)) e.$1: corrections[e.$2]!,
+        });
+      }
       final bytes = await targetDoc.encodePdf();
 
       if (!_isCurrentRebuild(versionAtStart)) return;
@@ -338,6 +392,7 @@ class PdfProvider extends ChangeNotifier {
     _fileSize = '';
     _currentPage = 1;
     _rotations.clear();
+    _corrections.clear();
     _pageOrder = [];
     _error = null;
     notifyListeners();

@@ -19,6 +19,7 @@ class TopToolbar extends StatelessWidget {
     this.onSave,
     this.onRotateCcw,
     this.onRotateCw,
+    this.onDetailedRotation,
     this.onUndo,
     this.onRedo,
     this.canUndo = false,
@@ -37,6 +38,7 @@ class TopToolbar extends StatelessWidget {
   final VoidCallback? onSave;
   final VoidCallback? onRotateCcw;
   final VoidCallback? onRotateCw;
+  final VoidCallback? onDetailedRotation;
   final VoidCallback? onUndo;
   final VoidCallback? onRedo;
   final bool canUndo;
@@ -52,7 +54,9 @@ class TopToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final showLabels = MediaQuery.sizeOf(context).width >= 1120;
+    final showLabels =
+        MediaQuery.sizeOf(context).width >=
+        (onDetailedRotation == null ? 1120 : 1280);
     return Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppTheme.spacingLg),
@@ -117,6 +121,16 @@ class TopToolbar extends StatelessWidget {
             tooltip: s.rotateRight,
             onTap: onRotateCw,
           ),
+          if (onDetailedRotation != null) ...[
+            const SizedBox(width: AppTheme.spacingXs),
+            ToolbarButton(
+              icon: LucideIcons.slidersHorizontal,
+              tooltip: s.detailedRotation,
+              label: showLabels ? s.detailedRotation : null,
+              iconColor: context.colors.accentPrimary,
+              onTap: onDetailedRotation,
+            ),
+          ],
           const SizedBox(width: AppTheme.spacingSm),
           Container(width: 1, height: 24, color: context.colors.borderSubtle),
           const SizedBox(width: AppTheme.spacingSm),

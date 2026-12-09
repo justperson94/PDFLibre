@@ -77,6 +77,7 @@ class PageMixProvider extends ChangeNotifier {
   Future<SourcePdf?> addSource(
     String filePath, {
     PdfPasswordProvider? passwordProvider,
+    Uint8List? bytesOverride,
   }) async {
     // Dedup: same file path → existing source
     final existing = _sources.where((s) => s.info.filePath == filePath);
@@ -90,10 +91,10 @@ class PageMixProvider extends ChangeNotifier {
 
     try {
       final file = File(filePath);
-      if (!file.existsSync()) {
+      if (bytesOverride == null && !file.existsSync()) {
         throw FileSystemException(S.current.fileNotFound, filePath);
       }
-      final bytes = await file.readAsBytes();
+      final bytes = bytesOverride ?? await file.readAsBytes();
       final doc = await PdfDocument.openData(
         bytes,
         sourceName: filePath,
